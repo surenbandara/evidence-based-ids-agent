@@ -1,4 +1,5 @@
 """Shared agent test helpers: a synthetic detector build, a tiny knowledge corpus and config factories."""
+import json
 import random
 from dataclasses import replace
 from pathlib import Path
@@ -89,3 +90,55 @@ def toolbox(make_config):
 def tiny_index():
     from agent.knowledge import BM25Index
     return BM25Index(TINY_PASSAGES)
+
+
+class ScriptedModel:
+    """A stand-in for the LLM: returns prepared outputs in order (or raises them) and records every call."""
+
+    def __init__(self, outputs: list) -> None:
+        self.outputs = list(outputs)
+        self.calls: list[dict] = []
+        self.resets = 0
+
+    def reset(self) -> None:
+        self.resets += 1
+
+    def complete(self, messages, *, max_tokens, schema=None, deadline=None):
+        from agent.llm import Completion, split_thinking
+        self.calls.append({"messages": [dict(m) for m in messages], "max_tokens": max_tokens, "schema": schema,
+                           "deadline": deadline})
+        assert self.outputs, "ScriptedModel ran out of outputs"
+        out = self.outputs.pop(0)
+        if isinstance(out, Exception):
+            raise out
+        thinking, content = split_thinking(out)
+        return Completion(content=content, thinking=thinking, raw=out,
+                          prompt_tokens=sum(len(str(m["content"]).split()) for m in messages),
+                          completion_tokens=len(out.split()), seconds=0.0, finish_reason="stop")
+
+
+def action(name: str, **args) -> str:
+    return json.dumps({"thought": f"call {name}", "action": name, "args": args})
+
+
+_JUSTIFICATION_KEYS = ("observed_behaviour", "model_evidence", "security_interpretation", "uncertainty")
+
+
+def assessment(**overrides) -> str:
+    """A valid assessment for the happy path (E1 run_detector, E2 inspect_traffic, E3 search_knowledge)."""
+    a = {"decision": "syn_flood", "certainty": "high",
+         "certainty_reason": "The detector and the observed behaviour agree.",
+         "justification": {
+             "observed_behaviour": [{"claim": "The connection attempt was rejected by the server.",
+                                     "evidence_ids": ["E2"]}],
+             "model_evidence": {"explained_class": None, "output_scale": "probability",
+                                "claims": [{"claim": "The detector predicted syn_flood.", "evidence_ids": ["E1"]}]},
+             "security_interpretation": [{"claim": "Half-open SYN connections match a SYN flood.",
+                                          "passage_ids": ["TINY-SYN-01"], "evidence_ids": ["E3"]}],
+             "uncertainty": [{"claim": "The flow is a single connection.", "evidence_ids": ["E2"]}]}}
+    for key, value in overrides.items():
+        if key in _JUSTIFICATION_KEYS:
+            a["justification"][key] = value
+        else:
+            a[key] = value
+    return json.dumps(a)
