@@ -1,0 +1,36 @@
+{
+  "name": "efficient_no_classifier",
+  "model_path": "models/qwen3-1.7b/Qwen3-1.7B-Q8_0.gguf",
+  "detector_dir": "artifacts/detector",
+  "knowledge_path": "knowledge/passages.jsonl",
+  "seed": 42,
+  "n_threads": 6,
+  "n_ctx": 8192,
+  "thinking": false,
+  "sampling": {
+    "temperature": 0.7,
+    "top_p": 0.8,
+    "top_k": 20,
+    "min_p": 0.0,
+    "repeat_penalty": 1.0
+  },
+  "constrained_output": true,
+  "prefetch": [
+    "run_detector",
+    "inspect_traffic"
+  ],
+  "observation_format": "compact",
+  "budgets": {
+    "max_tool_calls": 6,
+    "max_model_calls": 8,
+    "max_completion_tokens": 2500,
+    "max_tokens_per_call": 512,
+    "max_tokens_final": 768,
+    "wall_seconds": 240,
+    "tool_timeout_seconds": 10
+  },
+  "unavailable_tools": [
+    "run_detector",
+    "explain_prediction"
+  ]
+}
