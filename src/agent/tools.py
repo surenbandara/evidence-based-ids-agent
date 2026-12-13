@@ -9,6 +9,7 @@ from typing import Callable, Iterable
 import numpy as np
 
 from agent.config import CASE_ID_PATTERN, CLASSES, LOW_MARGIN, TOOL_NAMES
+from agent.explain import Explainer
 from agent.describe import BAND_TEXT, CONN_STATES, decode_history, ip_bytes_per_pkt, percentile_band
 from agent.store import DetectorStore
 from detector.config import AGENT_FIELDS, REFERENCE_NUMERIC
@@ -81,15 +82,31 @@ def inspect_traffic(store: DetectorStore, case_id: str) -> dict:
             "reference_note": f"Compared with {ref['n_connections']} benign training connections."}
 
 
+def _check_explain(args: dict) -> None:
+    if args["class"] is not None and args["class"] not in CLASSES:
+        raise ArgumentError(f"class must be one of {', '.join(CLASSES)}")
+    _check_top_k(args["top_k"])
+
+
+def _check_top_k(top_k) -> None:
+    if isinstance(top_k, bool) or not isinstance(top_k, int) or not 1 <= top_k <= 8:
+        raise ArgumentError("top_k must be a whole number from 1 to 8")
+
+
 class Toolbox:
     def __init__(self, store: DetectorStore, index=None, unavailable: Iterable[str] = ()) -> None:
         self.store = store
         self.index = index
         self.unavailable = frozenset(unavailable)
+        self.explainer = Explainer(store)
         case_only = frozenset({"case_id"})
         specs = {"run_detector": ToolSpec("run_detector", case_only, func=lambda a: run_detector(store, a["case_id"])),
                  "inspect_traffic": ToolSpec("inspect_traffic", case_only,
-                                             func=lambda a: inspect_traffic(store, a["case_id"]))}
+                                             func=lambda a: inspect_traffic(store, a["case_id"])),
+                 "explain_prediction": ToolSpec("explain_prediction", case_only, {"class": None, "top_k": 5},
+                                                func=lambda a: self.explainer.explain(a["case_id"], a["class"],
+                                                                                      a["top_k"]),
+                                                check=_check_explain)}
         self.specs = specs
         self.names: tuple[str, ...] = tuple(n for n in TOOL_NAMES if n in specs)
 
