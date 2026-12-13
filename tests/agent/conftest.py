@@ -83,3 +83,9 @@ def store(artifacts):
 def toolbox(make_config):
     from agent.tools import Toolbox
     return Toolbox.from_config(make_config())
+
+
+@pytest.fixture
+def tiny_index():
+    from agent.knowledge import BM25Index
+    return BM25Index(TINY_PASSAGES)

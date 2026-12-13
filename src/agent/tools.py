@@ -11,6 +11,7 @@ import numpy as np
 from agent.config import CASE_ID_PATTERN, CLASSES, LOW_MARGIN, TOOL_NAMES
 from agent.explain import Explainer
 from agent.describe import BAND_TEXT, CONN_STATES, decode_history, ip_bytes_per_pkt, percentile_band
+from agent.knowledge import BM25Index, load_passages, search_knowledge
 from agent.store import DetectorStore
 from detector.config import AGENT_FIELDS, REFERENCE_NUMERIC
 from detector.features import port_range
@@ -93,6 +94,13 @@ def _check_top_k(top_k) -> None:
         raise ArgumentError("top_k must be a whole number from 1 to 8")
 
 
+def _check_query(args: dict) -> None:
+    query = args["query"]
+    if not isinstance(query, str) or not 3 <= len(query) <= 200:
+        raise ArgumentError("query must be text of 3 to 200 characters")
+    _check_top_k(args["top_k"])
+
+
 class Toolbox:
     def __init__(self, store: DetectorStore, index=None, unavailable: Iterable[str] = ()) -> None:
         self.store = store
@@ -107,12 +115,17 @@ class Toolbox:
                                                 func=lambda a: self.explainer.explain(a["case_id"], a["class"],
                                                                                       a["top_k"]),
                                                 check=_check_explain)}
+        if index is not None:
+            specs["search_knowledge"] = ToolSpec("search_knowledge", frozenset({"query"}), {"top_k": 3},
+                                                 func=lambda a: search_knowledge(index, a["query"], a["top_k"]),
+                                                 check=_check_query)
         self.specs = specs
         self.names: tuple[str, ...] = tuple(n for n in TOOL_NAMES if n in specs)
 
     @classmethod
     def from_config(cls, config) -> "Toolbox":
-        return cls(DetectorStore(config.detector_dir), unavailable=config.unavailable_tools)
+        return cls(DetectorStore(config.detector_dir), BM25Index(load_passages(config.knowledge_path)),
+                   unavailable=config.unavailable_tools)
 
     def check(self, name: str, args: dict, case_id: str) -> dict:
         """Return the arguments with defaults filled in, or raise ArgumentError."""
