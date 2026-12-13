@@ -1,0 +1,9 @@
+{
+  "qwen3-1.7b": {
+    "repo": "Qwen/Qwen3-1.7B-GGUF",
+    "pattern": "Qwen3-1.7B-Q8_0.gguf",
+    "thinking": false
+},
+  "qwen3-4b": {"repo": "Qwen/Qwen3-4B-Instruct-2507-GGUF", "pattern": "*Q4_K_M.gguf"},
+  "lfm2.5-1.2b": {"repo": "LiquidAI/LFM2.5-1.2B-Instruct-GGUF", "pattern": "*Q4_K_M.gguf"}
+}
