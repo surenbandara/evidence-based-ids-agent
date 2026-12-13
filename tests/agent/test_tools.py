@@ -70,3 +70,29 @@ def test_no_tool_result_contains_label_fields(store):
             r = tb.run(name, tb.check(name, {"case_id": cid}, case_id=cid))
             assert not _keys(r) & (CASE_FORBIDDEN | {"true_class"}), name
             assert "true_class" not in json.dumps(r)
+
+
+def test_inspect_traffic_on_refused_syn(artifacts, store):
+    from agent.describe import BAND_TEXT, CONN_STATES
+    from agent.tools import inspect_traffic
+    from tests.agent.conftest import synthetic_case
+    cid = synthetic_case(artifacts, "syn_flood")
+    r = inspect_traffic(store, cid)
+    assert r["case_id"] == cid and r["observed"] == store.case(cid)["observed"]
+    assert r["conn_state_meaning"] == CONN_STATES["REJ"] and r["derived"]["src_ip_bytes_per_pkt"] == 40.0
+    assert [s["event"] for s in r["history_steps"]] == ["SYN", "RST"]
+    assert r["benign_comparison"]["categorical"]["conn_state"]["value"] == "REJ"
+    assert set(r["benign_comparison"]["categorical"]) == {"proto", "service", "conn_state", "dst_port_range", "history"}
+    numeric = r["benign_comparison"]["numeric"]
+    assert set(numeric) >= {"src_ip_bytes_per_pkt", "dst_ip_bytes_per_pkt", "duration"}
+    assert "src_bytes_per_pkt" not in numeric
+    assert numeric["src_ip_bytes_per_pkt"]["value"] == 40.0
+    assert numeric["duration"]["text"] == BAND_TEXT[numeric["duration"]["band"]]
+    assert r["reference_note"] == f"Compared with {store.reference['n_connections']} benign training connections."
+
+
+def test_inspect_traffic_unseen_value_has_zero_share(artifacts, store):
+    from agent.tools import inspect_traffic
+    from tests.agent.conftest import synthetic_case
+    r = inspect_traffic(store, synthetic_case(artifacts, "syn_flood"))
+    assert r["benign_comparison"]["categorical"]["history"]["benign_share"] == 0.0   # benign synthetic never shows Sr

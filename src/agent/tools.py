@@ -9,7 +9,13 @@ from typing import Callable, Iterable
 import numpy as np
 
 from agent.config import CASE_ID_PATTERN, CLASSES, LOW_MARGIN, TOOL_NAMES
+from agent.describe import BAND_TEXT, CONN_STATES, decode_history, ip_bytes_per_pkt, percentile_band
 from agent.store import DetectorStore
+from detector.config import AGENT_FIELDS, REFERENCE_NUMERIC
+from detector.features import port_range
+
+# The detector's *_bytes_per_pkt features are IP bytes per packet; the agent sees the clearer names.
+_RENAMED = {"src_bytes_per_pkt": "src_ip_bytes_per_pkt", "dst_bytes_per_pkt": "dst_ip_bytes_per_pkt"}
 
 DETECTOR_NOTE = ("Class scores are uncalibrated random-forest outputs (the mean of per-tree class probabilities). "
                  "They are not the certainty of the final assessment.")
@@ -48,13 +54,42 @@ def run_detector(store: DetectorStore, case_id: str) -> dict:
             "margin": margin, "low_margin": margin < LOW_MARGIN, "model_id": store.model_id, "note": DETECTOR_NOTE}
 
 
+def inspect_traffic(store: DetectorStore, case_id: str) -> dict:
+    """Observed fields, decoded history and connection state, and how each compares with benign training traffic."""
+    observed = {f: store.case(case_id)["observed"][f] for f in AGENT_FIELDS}
+    derived = {
+        "src_ip_bytes_per_pkt": ip_bytes_per_pkt(observed["src_ip_bytes"], observed["src_pkts"]),
+        "dst_ip_bytes_per_pkt": ip_bytes_per_pkt(observed["dst_ip_bytes"], observed["dst_pkts"]),
+        "dst_port_range": port_range(int(observed["dst_port"]), str(observed["proto"])),
+    }
+    ref = store.reference
+    numeric = {}
+    for name in REFERENCE_NUMERIC:
+        key = _RENAMED.get(name, name)
+        value = float(derived[key] if key in derived else observed[key])
+        band = percentile_band(value, ref["numeric"][name])
+        numeric[key] = {"value": value, "band": band, "text": BAND_TEXT[band]}
+    categorical = {}
+    for name in ("proto", "service", "conn_state", "dst_port_range", "history"):
+        value = str(derived[name] if name in derived else observed[name])
+        categorical[name] = {"value": value, "benign_share": float(ref["categorical"][name].get(value, 0.0))}
+    state = str(observed["conn_state"])
+    return {"case_id": case_id, "observed": observed, "derived": derived,
+            "history_steps": decode_history(str(observed["history"])),
+            "conn_state_meaning": CONN_STATES.get(state, "Unknown connection state."),
+            "benign_comparison": {"numeric": numeric, "categorical": categorical},
+            "reference_note": f"Compared with {ref['n_connections']} benign training connections."}
+
+
 class Toolbox:
     def __init__(self, store: DetectorStore, index=None, unavailable: Iterable[str] = ()) -> None:
         self.store = store
         self.index = index
         self.unavailable = frozenset(unavailable)
-        specs = {"run_detector": ToolSpec("run_detector", frozenset({"case_id"}),
-                                          func=lambda a: run_detector(store, a["case_id"]))}
+        case_only = frozenset({"case_id"})
+        specs = {"run_detector": ToolSpec("run_detector", case_only, func=lambda a: run_detector(store, a["case_id"])),
+                 "inspect_traffic": ToolSpec("inspect_traffic", case_only,
+                                             func=lambda a: inspect_traffic(store, a["case_id"]))}
         self.specs = specs
         self.names: tuple[str, ...] = tuple(n for n in TOOL_NAMES if n in specs)
 
