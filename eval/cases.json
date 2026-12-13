@@ -1,0 +1,135 @@
+{
+  "hard": [
+    {
+      "case_id": "case-001954",
+      "reason": "hard"
+    },
+    {
+      "case_id": "case-011180",
+      "reason": "hard"
+    },
+    {
+      "case_id": "case-023571",
+      "reason": "hard"
+    },
+    {
+      "case_id": "case-025103",
+      "reason": "hard"
+    }
+  ],
+  "main": [
+    {
+      "case_id": "case-002421",
+      "reason": "stratified:benign"
+    },
+    {
+      "case_id": "case-011321",
+      "reason": "stratified:benign"
+    },
+    {
+      "case_id": "case-011469",
+      "reason": "stratified:benign"
+    },
+    {
+      "case_id": "case-016741",
+      "reason": "stratified:benign"
+    },
+    {
+      "case_id": "case-019818",
+      "reason": "stratified:benign"
+    },
+    {
+      "case_id": "case-022049",
+      "reason": "stratified:benign"
+    },
+    {
+      "case_id": "case-013143",
+      "reason": "stratified:syn_flood"
+    },
+    {
+      "case_id": "case-018262",
+      "reason": "stratified:syn_flood"
+    },
+    {
+      "case_id": "case-018706",
+      "reason": "stratified:syn_flood"
+    },
+    {
+      "case_id": "case-019336",
+      "reason": "stratified:syn_flood"
+    },
+    {
+      "case_id": "case-020004",
+      "reason": "stratified:syn_flood"
+    },
+    {
+      "case_id": "case-024974",
+      "reason": "stratified:syn_flood"
+    },
+    {
+      "case_id": "case-004167",
+      "reason": "stratified:port_scan"
+    },
+    {
+      "case_id": "case-010237",
+      "reason": "stratified:port_scan"
+    },
+    {
+      "case_id": "case-016572",
+      "reason": "stratified:port_scan"
+    },
+    {
+      "case_id": "case-020018",
+      "reason": "stratified:port_scan"
+    },
+    {
+      "case_id": "case-021301",
+      "reason": "stratified:port_scan"
+    },
+    {
+      "case_id": "case-024140",
+      "reason": "stratified:port_scan"
+    },
+    {
+      "case_id": "case-001915",
+      "reason": "stratified:ftp_bruteforce"
+    },
+    {
+      "case_id": "case-006994",
+      "reason": "stratified:ftp_bruteforce"
+    },
+    {
+      "case_id": "case-014155",
+      "reason": "stratified:ftp_bruteforce"
+    },
+    {
+      "case_id": "case-021324",
+      "reason": "stratified:ftp_bruteforce"
+    },
+    {
+      "case_id": "case-022144",
+      "reason": "stratified:ftp_bruteforce"
+    },
+    {
+      "case_id": "case-022788",
+      "reason": "stratified:ftp_bruteforce"
+    },
+    {
+      "case_id": "case-025475",
+      "reason": "low_margin"
+    },
+    {
+      "case_id": "case-006728",
+      "reason": "low_margin"
+    },
+    {
+      "case_id": "case-008684",
+      "reason": "low_margin"
+    },
+    {
+      "case_id": "case-003021",
+      "reason": "low_margin"
+    }
+  ],
+  "seed": 42
+}
