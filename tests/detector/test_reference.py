@@ -40,5 +40,5 @@ def test_reference_contents():
     for shares in ref["categorical"].values():
         assert abs(sum(shares.values()) - 1.0) < 1e-9
     assert ref["categorical"]["history"]["Sr"] == 0.5
-    assert ref["categorical"]["service"] == {"dns": 0.5, "none": 0.5}
+    assert ref["categorical"]["service"] == {"-": 0.5, "dns": 0.5}   # keyed by the raw value the agent sees
     json.dumps(ref)   # must be serialisable

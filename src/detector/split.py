@@ -40,15 +40,18 @@ def assign_splits(conn: pd.DataFrame, seed: int) -> pd.Series:
 
 
 def deduplicate(X: pd.DataFrame, y: pd.Series, split: pd.Series) -> pd.Series:
-    """Keep each (feature vector, class) pair once, in the earliest split: train, then val, then test."""
+    """Keep each (feature vector, class) pair once, in the earliest split: train, then val, then test.
+
+    Vectors are compared at float32, because the random forest casts its input to float32.
+    """
     order = split.map(SPLIT_RANK).sort_values(kind="stable").index
-    combined = pd.concat([X, y.rename("_cls")], axis=1).loc[order]
+    combined = pd.concat([X.astype(np.float32), y.rename("_cls")], axis=1).loc[order]
     return ~combined.duplicated(keep="first").reindex(X.index)
 
 
 def cross_class_overlaps(X: pd.DataFrame, y: pd.Series) -> dict[str, int]:
     """Number of distinct feature vectors that occur under each pair of classes."""
-    combined = pd.concat([X, y.rename("_cls")], axis=1).drop_duplicates()
+    combined = pd.concat([X.astype(np.float32), y.rename("_cls")], axis=1).drop_duplicates()
     classes = combined.groupby(list(X.columns), sort=False, dropna=False)["_cls"].agg(frozenset)
     result: dict[str, int] = {}
     for found in classes[classes.map(len) > 1]:

@@ -1,6 +1,9 @@
 import json
+import random
 import re
+import string
 
+import numpy as np
 import pandas as pd
 from sklearn.ensemble import RandomForestClassifier
 
@@ -55,3 +58,15 @@ def test_jsonl_roundtrip_is_exact(tmp_path):
     recs = [{"x": 0.1 + 0.2, "y": [1.0e-05, 3]}]
     write_jsonl(tmp_path / "a.jsonl", recs)
     assert read_jsonl(tmp_path / "a.jsonl") == recs
+
+
+def test_case_ids_cannot_be_inverted_with_the_seed():
+    """Knowing the seed and that rows arrive class-sorted must not reveal the class of a case ID."""
+    conn, X, pool = case_example(n_per_class=75)
+    rnd = random.Random(1)
+    conn["uid"] = ["C" + "".join(rnd.choices(string.ascii_letters + string.digits, k=17)) for _ in range(len(conn))]
+    _, labels = build_cases(conn, X, pool, seed=42)
+    selected = conn.index[pool.notna().to_numpy()]
+    guess = selected[np.random.default_rng(42).permutation(len(selected))]
+    accuracy = np.mean([conn.at[i, "cls"] == lab["true_class"] for i, lab in zip(guess, labels)])
+    assert accuracy < 0.5

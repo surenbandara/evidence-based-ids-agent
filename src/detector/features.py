@@ -103,5 +103,6 @@ class FeatureEncoder:
             "vocabularies": {c: list(v) for c, v in self.vocabularies.items()},
             "port_ranges": {k: list(v) for k, v in PORT_RANGES.items()},
             "history_letters": dict(HISTORY_LETTERS),
+            "missing_value_map": {"service": {"-": "none"}},  # raw Zeek value -> one-hot column suffix
             "preprocessing_version": PREPROCESSING_VERSION,
         }

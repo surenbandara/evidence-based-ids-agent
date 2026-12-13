@@ -13,6 +13,9 @@ def _plain(value):
 def build_cases(conn: pd.DataFrame, X: pd.DataFrame, pool: pd.Series, seed: int) -> tuple[list[dict], list[dict]]:
     """Give every row with a pool an opaque case ID in shuffled order; labels go to a separate list."""
     selected = conn.index[pool.reindex(conn.index).notna().to_numpy()]
+    # conn arrives sorted by class, and the seed is public: start from uid order (random, never shown
+    # to the agent) so that inverting the permutation with the seed reveals nothing about the class.
+    selected = conn.loc[selected].sort_values("uid", kind="stable").index
     ordered = selected[np.random.default_rng(seed).permutation(len(selected))]
     observed = conn.loc[ordered, list(AGENT_FIELDS)].to_dict(orient="records")
     features = X.loc[ordered].to_numpy(dtype=float)

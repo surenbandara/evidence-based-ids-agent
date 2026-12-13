@@ -51,3 +51,14 @@ def test_cross_class_overlaps():
     X = pd.DataFrame({"a": [1.0, 1.0, 2.0]})
     y = pd.Series(["syn_flood", "benign", "benign"])
     assert cross_class_overlaps(X, y) == {"benign|syn_flood": 1}
+
+
+def test_deduplicate_compares_at_model_precision():
+    X = pd.DataFrame({"a": [600.0, 600.00001]})   # equal once cast to float32, as the random forest does
+    y = pd.Series(["benign", "benign"])
+    assert deduplicate(X, y, pd.Series(["train", "test"])).tolist() == [True, False]
+
+
+def test_cross_class_overlaps_at_model_precision():
+    X = pd.DataFrame({"a": [600.0, 600.00001]})
+    assert cross_class_overlaps(X, pd.Series(["syn_flood", "benign"])) == {"benign|syn_flood": 1}

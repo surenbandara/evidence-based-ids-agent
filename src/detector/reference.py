@@ -25,7 +25,7 @@ def benign_reference(conn: pd.DataFrame, X: pd.DataFrame, split: pd.Series) -> d
     ranges = pd.Series([port_range(int(p), str(pr)) for p, pr in zip(rows["dst_port"], rows["proto"])])
     categorical = {
         "proto": _shares(rows["proto"]),
-        "service": _shares(rows["service"].astype(str).replace("-", "none")),
+        "service": _shares(rows["service"]),  # raw Zeek values, as in the case store
         "conn_state": _shares(rows["conn_state"]),
         "dst_port_range": _shares(ranges),
         "history": _shares(rows["history"]),

@@ -64,7 +64,13 @@ def run_build(db_path: Path, out_dir: Path, seed: int) -> dict:
     keep = deduplicate(X[main_mask], y[main_mask], split)
     kept = {s: keep & (split == s) for s in SPLITS}
     rows = {s: kept[s][kept[s]].index for s in SPLITS}
-    log.info("after duplicate removal: %s", {s: len(rows[s]) for s in SPLITS})
+    main_cls = main["cls"]
+    after_dedup = {c: {s: int((main_cls[kept[s]] == c).sum()) for s in SPLITS} for c in CLASSES}
+    for c, sizes in after_dedup.items():
+        for s, n in sizes.items():
+            if n == 0:
+                raise ValueError(f"class {c} has no {s} rows after duplicate removal")
+    log.info("after duplicate removal: %s", after_dedup)
 
     def part(index):
         return X.loc[index], [str(v) for v in y.loc[index]]
@@ -92,6 +98,12 @@ def run_build(db_path: Path, out_dir: Path, seed: int) -> dict:
     predict_start = perf_counter()
     rf.predict_proba(X_te)
     predict_seconds_per_flow = (perf_counter() - predict_start) / max(len(X_te), 1)
+    single = []
+    for i in range(min(200, len(X_te))):  # what one detector-tool call costs
+        start = perf_counter()
+        rf.predict_proba(X_te.iloc[[i]])
+        single.append(perf_counter() - start)
+    predict_seconds_single_flow = float(np.median(single))
 
     model_path = det / "model.joblib"
     joblib.dump(rf, model_path, compress=3)
@@ -112,12 +124,11 @@ def run_build(db_path: Path, out_dir: Path, seed: int) -> dict:
     write_jsonl(det / "predictions.jsonl", predictions)
 
     keys = group_key(main)
-    main_cls = main["cls"]
     data_flow = {
         "selected": counts,
         "split_groups": {c: {s: int(keys[(main_cls == c) & (split == s)].nunique()) for s in SPLITS} for c in CLASSES},
         "split_connections": {c: {s: int(((main_cls == c) & (split == s)).sum()) for s in SPLITS} for c in CLASSES},
-        "after_dedup": {c: {s: int((main_cls[kept[s]] == c).sum()) for s in SPLITS} for c in CLASSES},
+        "after_dedup": after_dedup,
         "test_before_dedup": _per_class(main_cls, split == "test"),
         "cross_class_identical_vectors": cross_class_overlaps(X.loc[keep[keep].index], y.loc[keep[keep].index]),
         "cases": {p: int((pool == p).sum()) for p in ("test", "dev", HARD_CASE_POOL)},
@@ -137,6 +148,7 @@ def run_build(db_path: Path, out_dir: Path, seed: int) -> dict:
         "started": started, "finished": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "train_seconds": chosen["fit_seconds"], "grid_seconds": grid_seconds,
         "model_file_bytes": model_path.stat().st_size, "predict_seconds_per_flow": predict_seconds_per_flow,
+        "predict_seconds_single_flow": predict_seconds_single_flow,
     }
     write_json(ev / "run_record.json", record)
     log.info("done: model_id %s, %d cases", model_id, len(cases))

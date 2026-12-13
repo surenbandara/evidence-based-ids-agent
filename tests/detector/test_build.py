@@ -1,6 +1,8 @@
 import json
+import random
 
 import joblib
+import pytest
 
 from detector.build import fit_on_training, run_build
 from detector.cases import predict_cases
@@ -8,6 +10,7 @@ from detector.config import CASE_FORBIDDEN, MODEL_FORBIDDEN
 from detector.io import file_sha256, read_jsonl
 from detector.load import load_connections
 from detector.split import assign_splits
+from tests.detector.conftest import make_network_db, synthetic_rows
 
 
 def test_fit_on_training_ignores_val_and_test(synthetic_db):
@@ -49,3 +52,19 @@ def test_build_is_deterministic(synthetic_db, tmp_path):
     run_build(synthetic_db, tmp_path / "b", seed=42)
     for rel in ["detector/cases.jsonl", "evaluator/labels.jsonl", "evaluator/metrics.json", "evaluator/data_flow.json"]:
         assert (tmp_path / "a" / rel).read_bytes() == (tmp_path / "b" / rel).read_bytes()
+
+
+def test_build_stops_when_dedup_empties_a_split(tmp_path):
+    rows = synthetic_rows(random.Random(0))
+    for r in rows:
+        if r["attack_type"] == "ftp" and r["dst_port"] == 21:   # every FTP connection becomes the same vector
+            r.update(duration=2.0, src_bytes=100.0, dst_bytes=200.0, src_pkts=10, dst_pkts=10,
+                     src_ip_bytes=600, dst_ip_bytes=640)
+    db = make_network_db(tmp_path / "same_ftp.db", rows)
+    with pytest.raises(ValueError, match="ftp_bruteforce"):
+        run_build(db, tmp_path / "out", seed=42)
+
+
+def test_run_record_reports_single_flow_latency(synthetic_db, tmp_path):
+    record = run_build(synthetic_db, tmp_path / "a", seed=42)
+    assert record["predict_seconds_single_flow"] > record["predict_seconds_per_flow"] > 0

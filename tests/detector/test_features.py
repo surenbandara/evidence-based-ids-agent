@@ -51,3 +51,9 @@ def test_no_forbidden_columns_and_port_range_onehot():
     assert [c for c in enc.feature_names if c.startswith("dst_port_range=")] == [
         "dst_port_range=well_known", "dst_port_range=registered", "dst_port_range=dynamic",
         "dst_port_range=not_applicable"]
+
+
+def test_spec_records_missing_value_mapping():
+    """Cases show raw Zeek values ('-'); the encoder's one-hot name is 'none'. The spec links the two."""
+    spec = FeatureEncoder().fit(conn_frame(service=["-", "http"])).to_spec()
+    assert spec["missing_value_map"] == {"service": {"-": "none"}}
