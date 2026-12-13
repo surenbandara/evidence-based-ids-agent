@@ -16,3 +16,10 @@ def test_decision_tree_selection():
     X, y = separable_data()
     model, rows = select_decision_tree(X[:150], y[:150], X[150:], y[150:], seed=42)
     assert len(rows) == 4 and model.class_weight == "balanced"
+
+
+def test_selected_models_predict_single_threaded():
+    """Parallel predict_proba sums tree votes in thread-completion order, so scores vary in the last bit."""
+    X, y = separable_data()
+    model, _ = select_random_forest(X[:150], y[:150], X[150:], y[150:], seed=42)
+    assert model.n_jobs == 1

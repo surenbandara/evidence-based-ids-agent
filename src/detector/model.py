@@ -22,6 +22,10 @@ def _select(make: Callable[[dict], object], candidates: list[dict], X_train, y_t
         start = perf_counter()
         model = make(params).fit(X_train, y_train)
         seconds = perf_counter() - start
+        if "n_jobs" in model.get_params():
+            # Train in parallel, but predict single-threaded: parallel predict_proba adds tree votes in
+            # thread-completion order, so scores (and rare near-ties) would not be bit-reproducible.
+            model.set_params(n_jobs=1)
         f1 = evaluate(list(y_val), list(model.predict(X_val)))["macro"]["f1"]
         n_nodes = _n_nodes(model)
         rows.append({"params": dict(params), "val_macro_f1": f1, "n_nodes": n_nodes, "fit_seconds": seconds})
