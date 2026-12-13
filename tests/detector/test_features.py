@@ -1,25 +1,9 @@
 import numpy as np
-import pandas as pd
 import pytest
 
-from detector.config import CONNECTION_COLUMNS, MODEL_FORBIDDEN
+from detector.config import MODEL_FORBIDDEN
 from detector.features import FeatureEncoder, history_counts, port_range, server_data_first
-from tests.detector.conftest import DEFAULTS
-
-HTTP_SUMMARY = {"http_requests": 0, "any_get": 0, "any_http_error": 0, "any_file": 0, "file_bytes_max": 0.0}
-
-
-def conn_frame(**columns) -> pd.DataFrame:
-    """A frame shaped like load_connections output; given columns replace the defaults."""
-    n = max((len(v) for v in columns.values()), default=1)
-    base = {"uid": [f"u{i}" for i in range(n)], "cls": ["syn_flood"] * n, "pool": ["main"] * n}
-    for c in CONNECTION_COLUMNS:
-        base[c] = [DEFAULTS[c]] * n
-    for c, v in HTTP_SUMMARY.items():
-        base[c] = [v] * n
-    for c, v in columns.items():
-        base[c] = list(v) if len(v) == n else list(v) * n
-    return pd.DataFrame(base)
+from tests.detector.conftest import conn_frame
 
 
 @pytest.mark.parametrize("port,proto,expected", [

@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from detector.config import CLASSES
+from detector.config import CLASSES, CONNECTION_COLUMNS
 
 SCHEMA = """CREATE TABLE "network_data" (
 "uid" TEXT, "src_ip" TEXT, "src_port" INTEGER, "dst_ip" TEXT, "dst_port" INTEGER,
@@ -53,6 +53,22 @@ def make_network_db(path: Path, rows: list[dict]) -> Path:
     con.commit()
     con.close()
     return path
+
+
+HTTP_SUMMARY = {"http_requests": 0, "any_get": 0, "any_http_error": 0, "any_file": 0, "file_bytes_max": 0.0}
+
+
+def conn_frame(**columns) -> pd.DataFrame:
+    """A frame shaped like load_connections output; given columns replace the defaults."""
+    n = max((len(v) for v in columns.values()), default=1)
+    base = {"uid": [f"u{i}" for i in range(n)], "cls": ["syn_flood"] * n, "pool": ["main"] * n}
+    for c in CONNECTION_COLUMNS:
+        base[c] = [DEFAULTS[c]] * n
+    for c, v in HTTP_SUMMARY.items():
+        base[c] = [v] * n
+    for c, v in columns.items():
+        base[c] = list(v) if len(v) == n else list(v) * n
+    return pd.DataFrame(base)
 
 
 def separable_data(n: int = 200, seed: int = 0) -> tuple[pd.DataFrame, pd.Series]:
