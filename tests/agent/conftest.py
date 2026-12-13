@@ -71,3 +71,15 @@ def synthetic_case(artifacts: Path, cls: str, pool: str = "test") -> str:
         if label["true_class"] == cls and label["pool"] == pool:
             return label["case_id"]
     raise LookupError(f"no synthetic {cls} case in pool {pool}")
+
+
+@pytest.fixture(scope="session")
+def store(artifacts):
+    from agent.store import DetectorStore
+    return DetectorStore(artifacts / "detector")
+
+
+@pytest.fixture
+def toolbox(make_config):
+    from agent.tools import Toolbox
+    return Toolbox.from_config(make_config())
