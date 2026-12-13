@@ -4,11 +4,15 @@ The harness, not the model, runs tools, numbers the evidence, validates the fina
 field the model must not author (detector block, status, budgets used, rerun command).
 """
 import time
+from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import TimeoutError as FuturesTimeout
 from dataclasses import asdict, dataclass
 
 from agent.config import TOOL_NAMES
+from agent.llm import ContextFull
 from agent.observations import render_observation
-from agent.prompts import ASSESSMENT_REQUEST, rejection_message, revision_request, system_prompt, task_message
+from agent.prompts import (ASSESSMENT_REQUEST, CLOSING_REQUEST, rejection_message, revision_request, system_prompt,
+                           task_message)
 from agent.schemas import ACTION_SCHEMA, ASSESSMENT_SCHEMA, ParseError, parse_json_object
 from agent.tools import ArgumentError, ToolError
 from agent.trace import now_iso
@@ -39,6 +43,8 @@ class _Reject(Exception):
 
 
 class _Stop(Exception):
+    """The investigation ends. Budget stops (except context_window) get one closing request first."""
+
     def __init__(self, status: str, reason: str) -> None:
         super().__init__(reason)
         self.status, self.reason = status, reason
@@ -89,10 +95,16 @@ class _Investigation:
         timestamp, start = now_iso(), time.perf_counter()
         result = error = None
         injected = False
+        timeout = self.budgets.tool_timeout_seconds
+        executor = ThreadPoolExecutor(max_workers=1)
         try:
-            result, status = self.toolbox.run(name, args), "ok"
+            result, status = executor.submit(self.toolbox.run, name, args).result(timeout=timeout), "ok"
+        except FuturesTimeout:
+            status, error = "timeout", f"no result within {timeout:g} s"
         except ToolError as exc:
             status, error, injected = "error", str(exc), exc.injected
+        finally:
+            executor.shutdown(wait=False, cancel_futures=True)  # a stuck tool is abandoned, not waited for
         self.tool_calls += 1
         ev = Evidence(f"E{len(self.evidence) + 1}", name, dict(args), status, result, error, caller, injected)
         self.evidence[ev.evidence_id] = ev
@@ -106,10 +118,16 @@ class _Investigation:
                                   self.config.observation_format)
 
     # ---- model -------------------------------------------------------------------------------------------------
-    def ask(self, max_tokens: int, schema: dict | None):
+    def ask(self, purpose: str, max_tokens: int, schema: dict | None, deadline: float | None = None):
         timestamp = now_iso()
-        completion = self.model.complete(self.messages, max_tokens=max_tokens, schema=schema, deadline=None)
         self.model_calls += 1
+        try:
+            completion = self.model.complete(self.messages, max_tokens=max_tokens, schema=schema, deadline=deadline)
+        except ContextFull as exc:
+            self._event(type="model", caller="harness", status="error", duration_ms=0.0,
+                        arguments={"purpose": purpose}, result={"error": f"context window full: {exc}"},
+                        timestamp=timestamp)
+            raise _Stop("budget_exhausted", "context_window") from exc
         self.prompt_tokens += completion.prompt_tokens
         self.completion_tokens += completion.completion_tokens
         self.messages.append({"role": "assistant", "content": completion.content})  # thinking never goes back
@@ -143,10 +161,17 @@ class _Investigation:
 
     # ---- the loop ----------------------------------------------------------------------------------------------
     def loop(self) -> None:
+        b = self.budgets
         rejections, reminded = 0, False
         while True:
+            self.check_budgets()
             self.step += 1
-            completion, ts = self.ask(self.budgets.max_tokens_per_call, self._schema(ACTION_SCHEMA))
+            max_tokens = min(b.max_tokens_per_call, b.max_completion_tokens - self.completion_tokens)
+            completion, ts = self.ask("action", max_tokens, self._schema(ACTION_SCHEMA),
+                                      deadline=self.started + b.wall_seconds)
+            if completion.finish_reason == "deadline":
+                self.log_model(completion, ts, "timeout", "action", "cut off at the wall-time deadline")
+                raise _Stop("budget_exhausted", "wall_time")
             try:
                 name, args = self.parse_action(completion.content)
                 if name == "final":
@@ -158,6 +183,8 @@ class _Investigation:
                         raise _Reject("run the detector first")
                 else:
                     args = self.toolbox.check(name, args, self.case_id)
+                    if sum(e.tool == name and e.status != "ok" for e in self.evidence.values()) >= 2:
+                        raise _Reject(f"{name} has failed twice and will not be run again")
             except (_Reject, ArgumentError) as exc:
                 self.log_model(completion, ts, "rejected", "action", str(exc))
                 self.messages.append({"role": "user", "content": rejection_message(str(exc))})
@@ -165,12 +192,25 @@ class _Investigation:
                 if rejections >= 2:
                     raise _Stop("agent_error", "invalid_actions") from exc
                 continue
+            if name != "final" and self.tool_calls >= b.max_tool_calls:
+                self.log_model(completion, ts, "rejected", "action", "tool-call budget exhausted; the call was not run")
+                raise _Stop("budget_exhausted", "tool_calls")
             self.log_model(completion, ts, "ok", "action")
             rejections = 0
             if name == "final":
                 self.final_assessment(ASSESSMENT_REQUEST)
                 return
             self.messages.append({"role": "user", "content": self.observe(self.run_tool(name, args, "model"))})
+
+    def check_budgets(self) -> None:
+        """Before each action turn. The tool-call budget is checked when a tool action arrives."""
+        b = self.budgets
+        if self.model_calls >= b.max_model_calls:
+            raise _Stop("budget_exhausted", "model_calls")
+        if self.completion_tokens >= b.max_completion_tokens:
+            raise _Stop("budget_exhausted", "completion_tokens")
+        if self.clock() - self.started >= b.wall_seconds:
+            raise _Stop("budget_exhausted", "wall_time")
 
     def validate(self, assessment: dict) -> dict:
         start = time.perf_counter()
@@ -184,7 +224,7 @@ class _Investigation:
         """Ask for the assessment, validate it, and allow one revision; keep the last one that parsed."""
         self.messages.append({"role": "user", "content": request})
         for attempt in range(2):
-            completion, ts = self.ask(self.budgets.max_tokens_final, self._schema(ASSESSMENT_SCHEMA))
+            completion, ts = self.ask("assessment", self.budgets.max_tokens_final, self._schema(ASSESSMENT_SCHEMA))
             try:
                 candidate = parse_json_object(completion.content)
             except ParseError as exc:
@@ -202,6 +242,26 @@ class _Investigation:
         if self.assessment is None:
             raise _Stop("agent_error", "unparseable_assessment")
 
+    def closing(self) -> None:
+        """Decision 5: one closing request, outside the model-call budget and with no deadline.
+
+        Kept only if it validates; otherwise the harness writes the fallback.
+        """
+        self.messages.append({"role": "user", "content": CLOSING_REQUEST})
+        try:
+            completion, ts = self.ask("closing", self.budgets.max_tokens_final, self._schema(ASSESSMENT_SCHEMA))
+        except _Stop:
+            return
+        try:
+            candidate = parse_json_object(completion.content)
+        except ParseError as exc:
+            self.log_model(completion, ts, "rejected", "closing", str(exc))
+            return
+        self.log_model(completion, ts, "ok", "closing")
+        validation = self.validate(candidate)
+        if validation["status"] in ("pass", "pass_with_warnings"):
+            self.assessment, self.validation = candidate, validation
+
     # ---- start and finish --------------------------------------------------------------------------------------
     def run(self) -> InvestigationResult:
         self.model.reset()
@@ -214,6 +274,10 @@ class _Investigation:
             status, reason = "completed", None
         except _Stop as stop:
             status, reason = stop.status, stop.reason
+            if reason == "context_window":
+                self.assessment = None  # no closing request: the prompt no longer fits
+            elif status == "budget_exhausted":
+                self.closing()
         return self.finish(status, reason)
 
     def finish(self, status: str, reason: str | None) -> InvestigationResult:
