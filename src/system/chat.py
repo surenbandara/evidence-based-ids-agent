@@ -42,7 +42,7 @@ def main(argv: list[str] | None = None, model=None) -> int:
     if model is None:
         from system.llm import LlamaChatModel
         print(f"loading {cfg.model_path.name} ...")
-        model = LlamaChatModel(cfg.model_path, cfg.n_ctx, cfg.n_threads, cfg.seed, cfg.sampling, cfg.thinking)
+        model = LlamaChatModel.from_config(cfg)
     tool = FlowQuery(cfg.db_path, json.loads(cfg.benign_reference_path.read_text()), cfg.query_seconds)
     tracer = Tracer(cfg.trace_dir)
     agent = Agent(model, tool, tracer, system_prompt=cfg.prompt_path.read_text(),

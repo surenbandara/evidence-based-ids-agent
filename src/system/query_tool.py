@@ -2,7 +2,7 @@
 and a JSON list of up to `limit` of them, each with its fields and how they compare with benign training traffic.
 
 The database is opened read-only and an authorizer allows nothing but reading the `flows` table, so the model cannot
-change data or read the features or meta tables. A query running longer than query_seconds is stopped.
+change data or read the meta table. A query running longer than query_seconds is stopped.
 """
 import sqlite3
 import time

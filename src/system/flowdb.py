@@ -1,7 +1,7 @@
 """The running system's flow database: a label-free SQLite file built from the case store.
 
-Tables: flows (one row per flow; the only table the query tool may read), features (the detector's encoded vector
-per flow, for later tools) and meta (which pool, how many flows, where they came from).
+Tables: flows (one row per flow; the only table the query tool may read) and meta (which pool, how many flows,
+where they came from).
 """
 import json
 import os
@@ -58,12 +58,9 @@ def build_flow_db(cases_path: Path, flow_ids: list[str], out_path: Path, meta: d
     con = sqlite3.connect(tmp)
     try:
         con.execute(f"CREATE TABLE flows ({', '.join(f'{c} {t}' for c, t in COLUMNS.items())})")
-        con.execute("CREATE TABLE features (flow_id TEXT PRIMARY KEY, vector TEXT)")
         con.execute("CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT)")
         ordered = [cases[i] for i in sorted(cases)]
         con.executemany(f"INSERT INTO flows VALUES ({', '.join('?' * len(COLUMNS))})", [_row(c) for c in ordered])
-        con.executemany("INSERT INTO features VALUES (?, ?)", [(c["case_id"], json.dumps(c["features"]))
-                                                               for c in ordered])
         info = {**meta, "n_flows": len(ordered), "cases_sha256": file_sha256(cases_path),
                 "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
         con.executemany("INSERT INTO meta VALUES (?, ?)", [(k, str(v)) for k, v in info.items()])

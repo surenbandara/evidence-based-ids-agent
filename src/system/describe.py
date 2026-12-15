@@ -1,4 +1,5 @@
-"""Plain-language facts about a flow: Zeek history letters, connection states, benign percentile bands.
+"""Plain-language facts about a flow for query_flows: Zeek history letters, connection states, benign
+percentile bands.
 
 Connection-state wording follows the Zeek documentation for conn.log `conn_state`
 (https://docs.zeek.org/en/master/scripts/base/protocols/conn/main.zeek.html); "originator" is the connecting side.
@@ -74,50 +75,3 @@ def percentile_band(value: float, pcts: dict[str, float]) -> str:
 def ip_bytes_per_pkt(ip_bytes: float, pkts: float) -> float:
     """IP bytes per packet, headers included (as the detector computes it); 0.0 when no packets were sent."""
     return float(ip_bytes) / float(pkts) if pkts > 0 else 0.0
-
-
-_NUMERIC_FEATURES = {
-    "duration": "connection duration in seconds",
-    "src_bytes": "payload bytes sent by the connecting side (client)",
-    "dst_bytes": "payload bytes sent by the responder (server)",
-    "missed_bytes": "bytes the capture missed (content gaps)",
-    "src_pkts": "packets sent by the connecting side",
-    "dst_pkts": "packets sent by the responder",
-    "src_ip_bytes": "IP bytes sent by the connecting side (headers included)",
-    "dst_ip_bytes": "IP bytes sent by the responder (headers included)",
-    "src_bytes_per_pkt": "IP bytes per packet sent by the connecting side (headers included)",
-    "dst_bytes_per_pkt": "IP bytes per packet sent by the responder (headers included)",
-    "http_requests": "number of HTTP requests in the connection",
-    "any_get": "1 if any HTTP request used GET",
-    "any_http_error": "1 if any HTTP response had an error status",
-    "any_file": "1 if a file was transferred",
-    "file_bytes_max": "size in bytes of the largest transferred file",
-    "server_data_first": "1 if the responder sent payload before the connecting side did (as in a server greeting)",
-}
-_ONE_HOT_FIELDS = {"dst_port_range": "destination port range", "proto": "transport protocol", "service": "service",
-                   "conn_state": "connection state"}
-_LETTER_OF = {word: letter for letter, word in HISTORY_LETTERS.items()}
-
-
-def describe_feature(name: str) -> str:
-    """A plain-language description of one detector feature, for SHAP explanations."""
-    if name in _NUMERIC_FEATURES:
-        return _NUMERIC_FEATURES[name]
-    if "=" in name:
-        field, value = name.split("=", 1)
-        label = _ONE_HOT_FIELDS.get(field, field)
-        if value == "other":
-            return f"1 if the {label} is a value not seen in training"
-        if field == "service" and value == "none":
-            return "1 if Zeek identified no service"
-        meaning = f" ({CONN_STATES[value].rstrip('.')})" if field == "conn_state" and value in CONN_STATES else ""
-        return f"1 if the {label} is {value}{meaning}"
-    if name == "hist_flipped":
-        return "number of times Zeek flipped the connection direction (history ^)"
-    if name.startswith(("hist_orig_", "hist_resp_")):
-        side, word = name[5:9], name[10:]
-        letter = _LETTER_OF[word]
-        who = "the connecting side" if side == "orig" else "the responder"
-        shown = letter.upper() if side == "orig" else letter
-        return f"number of times history letter {shown} ({HISTORY_EVENTS[letter]} from {who}) appears"
-    return f"detector feature {name}"

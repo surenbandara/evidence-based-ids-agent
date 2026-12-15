@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "ids-agent"
 version = "0.1.0"
-description = "Leakage-limited intrusion detector and local LLM investigation agent for NetsLab-5GORAN-IDD"
+description = "Intrusion detector and a local LLM that answers questions about NetsLab-5GORAN-IDD flows with a SQL query tool"
 requires-python = ">=3.10"
 
 [tool.setuptools.packages.find]

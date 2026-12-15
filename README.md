@@ -19,11 +19,11 @@ Example: `echo "Find flows with the same history as flow case-001773." | ./run.s
 
 ## Where things are
 
-- `src/system/`: the running system. `query_tool.py` (query_flows), `flowdb.py` (the flow database), `trace.py` (tracing), `agent.py` (the loop), `chat.py` (terminal), `prompt.txt` (the system prompt), `llm.py` (llama-cpp wrapper). Settings: `configs/system.json`.
-- `src/detector/`: preprocessing, split and training. Results: `docs/detector-results.md`.
-- `src/evaluation/`: the only code that reads `artifacts/evaluator/` (labels). `export_flows.py` reads just the pool field to choose flows for `system_db/`. Checking answers against the true classes will look flow IDs up in `labels.jsonl`; that step is not built yet.
-- `eval/`: the frozen evaluation and dev case lists (seed 42).
+- `src/system/`: the running system. `query_tool.py` (query_flows), `flowdb.py` (the flow database), `trace.py` (tracing), `agent.py` (the loop), `chat.py` (terminal), `prompt.txt` (the system prompt), `llm.py` (llama-cpp wrapper), `describe.py` (plain meanings of Zeek states and history letters, benign percentile bands). Settings: `configs/system.json`.
+- `src/detector/`: preprocessing, split and training (`./train_model.sh`). Design and results: `docs/detector-design.md`, `docs/detector-results.md`.
+- `src/evaluation/export_flows.py`: the only code that reads `artifacts/evaluator/` (labels); it reads just the pool field to choose flows for `system_db/`. Checking answers against the true classes will look flow IDs up in `labels.jsonl`; that step is not built yet.
+- `docs/`: the dataset audit and architecture notes, the attack-class choice, the detector design and results.
 
 The running system never reads `artifacts/evaluator/`: `configs/system.json` refuses any path into it, and `system_db/flows.sqlite` has no label, pool or IP column. The query tool opens the database read-only and may read only the `flows` table.
 
-The previous four-tool agent (detector, traffic inspection, SHAP explanation, knowledge search) is on branch `agent`.
+The previous four-tool agent (detector, traffic inspection, SHAP explanation, knowledge search), its knowledge base and its evaluation case selection are on branch `agent`.

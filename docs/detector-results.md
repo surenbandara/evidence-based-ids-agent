@@ -3,7 +3,7 @@
 Produced by the build described in [detector-design.md](detector-design.md). All numbers below come from the files the build writes to `artifacts/evaluator/`. That folder is not committed; this command recreates it:
 
 ```bash
-.venv/bin/python -m detector.build --db dataset/Network_Dataset.db --out artifacts --seed 42
+./train_model.sh   (runs: python -m detector.build --db dataset/Network_Dataset.db --out artifacts --models models/detector --seed 42)
 ```
 
 ## Run

@@ -13,7 +13,7 @@ class FakeModel:
     def __init__(self, replies):
         self.replies, self.calls = list(replies), []
 
-    def complete(self, messages, *, max_tokens, schema=None, deadline=None):
+    def complete(self, messages, *, max_tokens, schema=None):
         self.calls.append({"messages": [dict(m) for m in messages], "schema": schema, "max_tokens": max_tokens})
         content = self.replies.pop(0)
         return Completion(content=content, thinking=None, raw=content, prompt_tokens=100, completion_tokens=20,

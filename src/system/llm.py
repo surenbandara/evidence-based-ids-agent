@@ -1,11 +1,8 @@
-"""The local LLM: Qwen3-1.7B (GGUF) through llama-cpp-python on the CPU (spec 5 and 8)."""
+"""The local LLM: a GGUF model (Qwen3-1.7B by default) through llama-cpp-python on the CPU."""
 import re
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Protocol
-
-import numpy as np
 
 
 @dataclass
@@ -16,18 +13,11 @@ class Completion:
     prompt_tokens: int
     completion_tokens: int
     seconds: float
-    finish_reason: str      # "stop", "length" or "deadline"
+    finish_reason: str      # "stop" or "length"
 
 
 class ContextFull(RuntimeError):
     """The conversation no longer fits in the context window."""
-
-
-class ChatModel(Protocol):
-    def complete(self, messages: list[dict], *, max_tokens: int, schema: dict | None = None,
-                 deadline: float | None = None) -> Completion: ...
-
-    def reset(self) -> None: ...
 
 
 _THINK = re.compile(r"<think>(.*?)</think>", re.DOTALL)
@@ -67,30 +57,12 @@ class LlamaChatModel:
     def from_config(cls, config) -> "LlamaChatModel":
         return cls(config.model_path, config.n_ctx, config.n_threads, config.seed, config.sampling, config.thinking)
 
-    def reset(self) -> None:
-        self.llama.reset()
-
-    def complete(self, messages: list[dict], *, max_tokens: int, schema: dict | None = None,
-                 deadline: float | None = None) -> Completion:
+    def complete(self, messages: list[dict], *, max_tokens: int, schema: dict | None = None) -> Completion:
+        """One reply; with a schema, the output is grammar-constrained to that JSON shape."""
         kwargs = dict(messages=prepare_messages(messages, self.thinking), max_tokens=max_tokens, seed=self.seed,
                       **self.sampling)
         if schema is not None:
             kwargs["response_format"] = {"type": "json_object", "schema": schema}
-        hit_deadline = [False]
-        if deadline is not None and schema is None:
-            # create_chat_completion has no stopping criteria; past the deadline, force end-of-sequence instead.
-            # Grammar-constrained calls are left alone (forcing EOS can conflict with the grammar); max_tokens bounds them.
-            eos = self.llama.token_eos()
-
-            def stop_after_deadline(input_ids, scores):
-                if time.monotonic() > deadline:
-                    hit_deadline[0] = True
-                    scores = np.full_like(scores, -np.inf)
-                    scores[eos] = 0.0
-                return scores
-
-            from llama_cpp import LogitsProcessorList
-            kwargs["logits_processor"] = LogitsProcessorList([stop_after_deadline])
         start = time.monotonic()
         try:
             out = self.llama.create_chat_completion(**kwargs)
@@ -101,8 +73,8 @@ class LlamaChatModel:
         raw = out["choices"][0]["message"].get("content") or ""
         thinking, content = split_thinking(raw)
         usage = out.get("usage") or {}
-        reason = "deadline" if hit_deadline[0] else (out["choices"][0].get("finish_reason") or "stop")
         return Completion(content=content, thinking=thinking, raw=raw,
                           prompt_tokens=int(usage.get("prompt_tokens", 0)),
                           completion_tokens=int(usage.get("completion_tokens", 0)),
-                          seconds=time.monotonic() - start, finish_reason=reason)
+                          seconds=time.monotonic() - start,
+                          finish_reason=out["choices"][0].get("finish_reason") or "stop")

@@ -68,7 +68,6 @@ def test_benign_comparison_flags_rare_values(tool):
 @pytest.mark.parametrize("where", [
     "1=1; DROP TABLE flows",
     "flow_id IN (SELECT name FROM sqlite_master)",
-    "flow_id IN (SELECT flow_id FROM features)",
     "flow_id IN (SELECT value FROM meta)",
     "no_such_column = 1",
     "",

@@ -27,7 +27,7 @@ def system():
         if not path.is_file():
             pytest.skip(f"{path} is missing; run setup.sh, train_model.sh and generate_dataset.sh first")
     from system.llm import LlamaChatModel
-    model = LlamaChatModel(cfg.model_path, cfg.n_ctx, cfg.n_threads, cfg.seed, cfg.sampling, cfg.thinking)
+    model = LlamaChatModel.from_config(cfg)
     tool = FlowQuery(cfg.db_path, json.loads(cfg.benign_reference_path.read_text()), cfg.query_seconds)
     tracer = Tracer(REPO / "runs" / "llm-test")
     return cfg, model, tool, tracer

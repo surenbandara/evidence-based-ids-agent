@@ -36,9 +36,9 @@ def test_icmp_flow_has_no_port_range(flow_db):
     assert _rows(flow_db, "SELECT dst_port_range FROM flows WHERE flow_id = 'case-000106'") == [("not_applicable",)]
 
 
-def test_feature_vectors_are_kept_for_later_tools(flow_db):
-    rows = dict(_rows(flow_db, "SELECT flow_id, vector FROM features"))
-    assert json.loads(rows["case-000103"]) == FLOWS[2]["features"]
+def test_database_holds_only_flows_and_meta(flow_db):
+    tables = sorted(r[0] for r in _rows(flow_db, "SELECT name FROM sqlite_master WHERE type = 'table'"))
+    assert tables == ["flows", "meta"]
 
 
 def test_meta_records_pool_count_and_source(flow_db):
