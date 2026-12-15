@@ -33,7 +33,24 @@ else
 fi
 
 echo "== Model: $MODEL"
-python src/download_model.py "$MODEL"
+SPEC=$(python -c 'import json, sys
+m = json.load(open("models.json"))
+if sys.argv[1] not in m:
+    sys.exit(f"unknown model {sys.argv[1]!r}; choose one of: {chr(32).join(m)}")
+print(m[sys.argv[1]]["repo"], m[sys.argv[1]]["pattern"])' "$MODEL")
+read -r REPO PATTERN <<< "$SPEC"
+shopt -s nullglob nocaseglob
+FOUND=(models/"$MODEL"/$PATTERN)
+if (( ${#FOUND[@]} == 0 )); then
+  hf download "$REPO" --include "$PATTERN" --local-dir "models/$MODEL"
+  FOUND=(models/"$MODEL"/$PATTERN)
+fi
+shopt -u nullglob nocaseglob
+if (( ${#FOUND[@]} != 1 )); then
+  echo "expected one file matching $PATTERN in models/$MODEL, found ${#FOUND[@]}; keep only the one you want"
+  exit 1
+fi
+echo "model file: ${FOUND[0]}"
 
 echo "== Dataset: dataset/$DATASET_FILE"
 mkdir -p dataset
