@@ -97,6 +97,17 @@ class FeatureEncoder:
 
         return pd.DataFrame({name: out[name] for name in self.feature_names}, index=conn.index)
 
+    @classmethod
+    def from_spec(cls, spec: dict) -> "FeatureEncoder":
+        """Rebuild a fitted encoder from feature_spec.json, so a flow can be encoded without the training data."""
+        if str(spec.get("preprocessing_version")) != PREPROCESSING_VERSION:
+            raise ValueError(f"feature spec has preprocessing version {spec.get('preprocessing_version')!r}; "
+                             f"this code is version {PREPROCESSING_VERSION}")
+        enc = cls()
+        enc.vocabularies = {c: list(spec["vocabularies"][c]) for c in CATEGORICAL}
+        enc.feature_names = list(spec["feature_names"])
+        return enc
+
     def to_spec(self) -> dict:
         return {
             "feature_names": list(self.feature_names),

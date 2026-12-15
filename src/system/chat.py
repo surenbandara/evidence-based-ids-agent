@@ -1,4 +1,5 @@
-"""Chat with the system in the terminal: Qwen3 with the query_flows tool; every answer is printed with its trace.
+"""Chat with the system in the terminal: Qwen3 with query_flows and run_detector; every answer is printed with its
+trace.
 
     python -m system.chat [--config configs/system.json]
 
@@ -11,19 +12,21 @@ import sys
 
 from system.agent import Agent
 from system.config import ROOT, load_config
+from system.detector_tool import Detector
 from system.flowdb import read_meta
 from system.query_tool import FlowQuery
 from system.trace import Tracer, format_trace
 
 _NEEDS = {"db_path": "./generate_dataset.sh", "benign_reference_path": "./train_model.sh",
-          "prompt_path": "the repository", "model_path": "./setup.sh"}
+          "detector_dir": "./train_model.sh", "prompt_path": "the repository", "model_path": "./setup.sh"}
 
 
 def _missing(cfg, check_model: bool) -> str | None:
     for key, script in _NEEDS.items():
         if key == "model_path" and not check_model:
             continue
-        if not getattr(cfg, key).is_file():
+        path = getattr(cfg, key)
+        if not (path / "model.json" if key == "detector_dir" else path).is_file():
             return f"missing {key}: {getattr(cfg, key)} (create it with {script})"
     return None
 
@@ -43,9 +46,11 @@ def main(argv: list[str] | None = None, model=None) -> int:
         from system.llm import LlamaChatModel
         print(f"loading {cfg.model_path.name} ...")
         model = LlamaChatModel.from_config(cfg)
-    tool = FlowQuery(cfg.db_path, json.loads(cfg.benign_reference_path.read_text()), cfg.query_seconds)
+    detector = Detector(cfg.detector_dir)
+    print(f"detector: model_id {detector.model_id[:12]}... ({cfg.detector_dir})")
+    flows = FlowQuery(cfg.db_path, json.loads(cfg.benign_reference_path.read_text()), cfg.query_seconds)
     tracer = Tracer(cfg.trace_dir)
-    agent = Agent(model, tool, tracer, system_prompt=cfg.prompt_path.read_text(),
+    agent = Agent(model, tracer, flows=flows, detector=detector, system_prompt=cfg.prompt_path.read_text(),
                   max_model_calls=cfg.max_model_calls, max_tokens=cfg.max_tokens, default_limit=cfg.default_limit)
     print(f"trace file: {tracer.path}")
     print("Ask about the flows. /reset forgets earlier questions, /exit quits.")

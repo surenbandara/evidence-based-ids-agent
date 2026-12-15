@@ -57,3 +57,17 @@ def test_spec_records_missing_value_mapping():
     """Cases show raw Zeek values ('-'); the encoder's one-hot name is 'none'. The spec links the two."""
     spec = FeatureEncoder().fit(conn_frame(service=["-", "http"])).to_spec()
     assert spec["missing_value_map"] == {"service": {"-": "none"}}
+
+
+def test_from_spec_rebuilds_the_same_encoder():
+    fitted = FeatureEncoder().fit(conn_frame(service=["-", "http", "dns"], conn_state=["SF", "REJ", "S0"]))
+    rebuilt = FeatureEncoder.from_spec(fitted.to_spec())
+    new = conn_frame(service=["gtpv1", "dns", "-"], conn_state=["REJ", "OTH", "SF"])
+    assert rebuilt.feature_names == fitted.feature_names
+    assert rebuilt.transform(new).equals(fitted.transform(new))
+
+
+def test_from_spec_refuses_another_preprocessing_version():
+    spec = {**FeatureEncoder().fit(conn_frame()).to_spec(), "preprocessing_version": "0"}
+    with pytest.raises(ValueError, match="preprocessing"):
+        FeatureEncoder.from_spec(spec)

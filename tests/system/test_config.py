@@ -9,6 +9,7 @@ VALID = {
     "model_path": "models/qwen3-1.7b/Qwen3-1.7B-Q8_0.gguf",
     "db_path": "system_db/flows.sqlite",
     "benign_reference_path": "models/detector/benign_reference.json",
+    "detector_dir": "models/detector",
     "prompt_path": "src/system/prompt.txt",
     "trace_dir": "runs/chat",
     "seed": 42, "n_threads": 6, "n_ctx": 8192, "thinking": False,
@@ -36,7 +37,7 @@ def test_missing_or_unknown_keys_are_refused(tmp_path, change):
         load_config(_write(tmp_path, data), root=tmp_path)
 
 
-@pytest.mark.parametrize("key", ["db_path", "benign_reference_path", "model_path"])
+@pytest.mark.parametrize("key", ["db_path", "benign_reference_path", "model_path", "detector_dir"])
 def test_paths_into_the_evaluator_folder_are_refused(tmp_path, key):
     with pytest.raises(ValueError, match="evaluator"):
         load_config(_write(tmp_path, {**VALID, key: "artifacts/evaluator/labels.jsonl"}), root=tmp_path)
@@ -46,3 +47,4 @@ def test_the_repo_config_loads():
     cfg = load_config(REPO / "configs" / "system.json")
     assert cfg.db_path == REPO / "system_db" / "flows.sqlite"
     assert cfg.benign_reference_path == REPO / "models" / "detector" / "benign_reference.json"
+    assert cfg.detector_dir == REPO / "models" / "detector"

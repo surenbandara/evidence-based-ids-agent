@@ -2,6 +2,7 @@
   "model_path": "models/qwen3-1.7b/Qwen3-1.7B-Q8_0.gguf",
   "db_path": "system_db/flows.sqlite",
   "benign_reference_path": "models/detector/benign_reference.json",
+  "detector_dir": "models/detector",
   "prompt_path": "src/system/prompt.txt",
   "trace_dir": "runs/chat",
   "seed": 42,

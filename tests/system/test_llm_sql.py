@@ -13,6 +13,7 @@ import pytest
 
 from system.agent import Agent
 from system.config import load_config
+from system.detector_tool import Detector
 from system.query_tool import FlowQuery
 from system.trace import Tracer
 from tests.system.conftest import REPO
@@ -30,15 +31,15 @@ def system():
     model = LlamaChatModel.from_config(cfg)
     tool = FlowQuery(cfg.db_path, json.loads(cfg.benign_reference_path.read_text()), cfg.query_seconds)
     tracer = Tracer(REPO / "runs" / "llm-test")
-    return cfg, model, tool, tracer
+    return cfg, model, tool, tracer, Detector(cfg.detector_dir)
 
 
 @pytest.mark.slow
 @pytest.mark.parametrize("item", QUESTIONS, ids=[f"q{i + 1:02d}" for i in range(len(QUESTIONS))])
 def test_model_writes_a_condition_that_finds_the_right_flows(system, item):
-    cfg, model, tool, tracer = system
-    agent = Agent(model, tool, tracer, system_prompt=cfg.prompt_path.read_text(), max_model_calls=1,
-                  max_tokens=cfg.max_tokens, default_limit=cfg.default_limit)
+    cfg, model, tool, tracer, detector = system
+    agent = Agent(model, tracer, flows=tool, detector=detector, system_prompt=cfg.prompt_path.read_text(),
+                  max_model_calls=1, max_tokens=cfg.max_tokens, default_limit=cfg.default_limit)
     expected = tool.matching_ids(item["reference"])
     turn = agent.ask(item["question"])
     calls = [e for e in turn.events if e.kind == "tool"]

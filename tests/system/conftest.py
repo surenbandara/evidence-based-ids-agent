@@ -62,3 +62,18 @@ def flow_db(tmp_path, cases_file) -> Path:
     out = tmp_path / "system_db" / "flows.sqlite"
     build_flow_db(cases_file, [c["case_id"] for c in FLOWS], out, {"pool": "dev"})
     return out
+
+
+@pytest.fixture(scope="session")
+def trained_detector(tmp_path_factory):
+    """A real detector build on the synthetic database: (models dir, cases.jsonl, predictions.jsonl)."""
+    import random
+
+    from detector.build import run_build
+    from tests.detector.conftest import make_network_db, synthetic_rows
+
+    root = tmp_path_factory.mktemp("detector_build")
+    db = make_network_db(root / "synthetic.db", synthetic_rows(random.Random(0)))
+    run_build(db, root / "artifacts", root / "models", seed=42)
+    return root / "models", root / "artifacts" / "detector" / "cases.jsonl", \
+        root / "artifacts" / "detector" / "predictions.jsonl"

@@ -29,13 +29,27 @@ def answer(text):
     return json.dumps({"thought": "done", "action": "answer", "args": {"text": text}})
 
 
+def detect(event_id):
+    return json.dumps({"thought": "score them", "action": "run_detector", "args": {"event_id": event_id}})
+
+
+class FakeDetector:
+    def __init__(self):
+        self.calls = []
+
+    def predict(self, flows):
+        self.calls.append([f["flow_id"] for f in flows])
+        return [{"flow_id": f["flow_id"], "benign": 0.1, "syn_flood": 0.0, "port_scan": 0.9, "ftp_bruteforce": 0.0}
+                for f in flows]
+
+
 @pytest.fixture
 def make_agent(tmp_path, flow_db):
     def make(replies, max_model_calls=4):
         model = FakeModel(replies)
         tracer = Tracer(tmp_path / "runs", session_id="S1")
-        agent = Agent(model, FlowQuery(flow_db, REFERENCE, 2.0), tracer, system_prompt="SYS",
-                      max_model_calls=max_model_calls, max_tokens=400, default_limit=5)
+        agent = Agent(model, tracer, flows=FlowQuery(flow_db, REFERENCE, 2.0), detector=FakeDetector(),
+                      system_prompt="SYS", max_model_calls=max_model_calls, max_tokens=400, default_limit=5)
         return agent, model, tracer
     return make
 
@@ -123,8 +137,8 @@ def test_full_context_window_ends_the_turn_with_a_hint(tmp_path, flow_db):
             raise ContextFull("Requested tokens exceed context window")
 
     tracer = Tracer(tmp_path / "runs", session_id="S1")
-    agent = Agent(Full([]), FlowQuery(flow_db, REFERENCE, 2.0), tracer, system_prompt="SYS", max_model_calls=4,
-                  max_tokens=400, default_limit=5)
+    agent = Agent(Full([]), tracer, flows=FlowQuery(flow_db, REFERENCE, 2.0), detector=FakeDetector(),
+                  system_prompt="SYS", max_model_calls=4, max_tokens=400, default_limit=5)
     turn = agent.ask("q")
     assert turn.status == "no_answer" and "/reset" in turn.answer
     assert [(e.kind, e.status) for e in turn.events] == [("model", "error")]
@@ -139,3 +153,44 @@ def test_trace_holds_every_model_response_and_exactly_what_the_model_was_sent(ma
     assert tool.sent_to_model == model.calls[2]["messages"][-1]["content"]
     assert tool.sent_to_model.startswith("EV-0003 query_flows result:\n")
     assert final.result == answer("Two.")
+
+
+def test_detector_runs_on_the_flows_a_query_returned(make_agent):
+    agent, model, _ = make_agent([query("conn_state = 'REJ'"), detect("EV-0002"), answer("Both look like scans.")])
+    turn = agent.ask("Are the rejected flows attacks?")
+    assert [(e.kind, e.name, e.status) for e in turn.events] == [
+        ("model", "action", "ok"), ("tool", "query_flows", "ok"), ("model", "action", "ok"),
+        ("tool", "run_detector", "ok"), ("model", "answer", "ok")]
+    run = turn.events[3]
+    assert agent.detector.calls == [["case-000101", "case-000104"]]
+    assert run.arguments == {"event_id": "EV-0002"}
+    assert run.summary == {"source": "EV-0002", "flows": 2}
+    assert run.sent_to_model == model.calls[2]["messages"][-1]["content"]
+    head, body = run.sent_to_model.split("\n", 1)
+    assert head == "EV-0004 run_detector result:"
+    assert json.loads(body) == [
+        {"flow_id": "case-000101", "benign": 0.1, "syn_flood": 0.0, "port_scan": 0.9, "ftp_bruteforce": 0.0},
+        {"flow_id": "case-000104", "benign": 0.1, "syn_flood": 0.0, "port_scan": 0.9, "ftp_bruteforce": 0.0}]
+
+
+def test_detector_on_a_missing_entry_is_an_error_the_model_sees(make_agent):
+    agent, model, _ = make_agent([detect("EV-0009"), answer("Cannot tell.")])
+    turn = agent.ask("q")
+    run = turn.events[1]
+    assert run.status == "error" and "no scratchpad entry EV-0009" in run.error
+    assert model.calls[1]["messages"][-1]["content"].startswith("EV-0002 run_detector error: no scratchpad entry")
+    assert agent.detector.calls == []
+
+
+def test_scratchpad_lasts_across_questions_until_reset(make_agent):
+    agent, _, _ = make_agent([query("dst_port = 21"), answer("One FTP flow."), detect("EV-0002"), answer("Benign."),
+                              detect("EV-0002"), answer("Gone.")])
+    agent.ask("FTP flows?")
+    assert agent.ask("Run the detector on them.").events[1].status == "ok"
+    agent.reset()
+    assert agent.ask("Again?").events[1].status == "error"
+
+
+def test_schema_offers_both_tools_and_the_answer():
+    assert ACTION_SCHEMA["properties"]["action"]["enum"] == ["query_flows", "run_detector", "answer"]
+    assert "event_id" in ACTION_SCHEMA["properties"]["args"]["properties"]

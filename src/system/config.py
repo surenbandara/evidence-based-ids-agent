@@ -6,7 +6,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 FORBIDDEN_PATH_PART = "evaluator"  # the running system never reads the evaluator-only folder (labels)
 SAMPLING_KEYS = ("temperature", "top_p", "top_k", "min_p", "repeat_penalty")
-_PATH_KEYS = ("model_path", "db_path", "benign_reference_path", "prompt_path", "trace_dir")
+_PATH_KEYS = ("model_path", "db_path", "benign_reference_path", "detector_dir", "prompt_path", "trace_dir")
 
 
 @dataclass(frozen=True)
@@ -14,6 +14,7 @@ class SystemConfig:
     model_path: Path
     db_path: Path
     benign_reference_path: Path
+    detector_dir: Path       # the random forest: model.joblib, model.json, feature_spec.json
     prompt_path: Path
     trace_dir: Path
     seed: int

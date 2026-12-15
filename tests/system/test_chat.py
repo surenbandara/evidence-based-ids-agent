@@ -9,11 +9,12 @@ from tests.system.test_config import VALID
 
 
 @pytest.fixture
-def config_file(tmp_path, flow_db, reference_file):
+def config_file(tmp_path, flow_db, reference_file, trained_detector):
     prompt = tmp_path / "prompt.txt"
     prompt.write_text("SYS")
     data = {**VALID, "db_path": str(flow_db), "benign_reference_path": str(reference_file),
-            "prompt_path": str(prompt), "trace_dir": str(tmp_path / "runs"), "model_path": str(tmp_path / "m.gguf")}
+            "prompt_path": str(prompt), "trace_dir": str(tmp_path / "runs"), "model_path": str(tmp_path / "m.gguf"),
+            "detector_dir": str(trained_detector[0])}
     path = tmp_path / "system.json"
     path.write_text(json.dumps(data))
     return path
@@ -24,7 +25,7 @@ def test_chat_prints_each_answer_with_its_trace(config_file, monkeypatch, capsys
     fake = FakeModel([query("conn_state = 'REJ'"), answer("Two rejected flows (EV-0002).")])
     assert main(["--config", str(config_file)], model=fake) == 0
     out = capsys.readouterr().out
-    assert "6 dev flows" in out
+    assert "6 dev flows" in out and "detector: model_id" in out
     assert "agent> Two rejected flows (EV-0002)." in out
     assert "trace: 3 events" in out and "EV-0002  tool" in out and "conn_state = 'REJ'" in out
     assert 'model response: {"thought": "look", "action": "query_flows"' in out
