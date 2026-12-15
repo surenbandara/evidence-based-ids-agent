@@ -28,7 +28,8 @@ class TraceEvent:
     summary: dict = field(default_factory=dict)
     tokens: dict | None = None
     error: str | None = None
-    result: Any = None            # the full result, kept in the trace file
+    result: Any = None            # model: its response; tool: its full result
+    sent_to_model: str | None = None  # the exact text that went back to the model because of this event
 
 
 class Tracer:
@@ -54,26 +55,31 @@ class Tracer:
 
     def record(self, kind: str, name: str, status: str, duration_ms: float, *, arguments: dict | None = None,
                summary: dict | None = None, tokens: dict | None = None, error: str | None = None, result=None,
-               started_at: str | None = None) -> TraceEvent:
+               started_at: str | None = None, to_model: Callable[[TraceEvent], str] | None = None) -> TraceEvent:
+        """to_model builds the text the model is sent because of this event; it is kept on the event."""
         self._count += 1
         ev = TraceEvent(f"EV-{self._count:04d}", self.session_id, self.turn, kind, name, status,
                         started_at or now_iso(), round(duration_ms, 3), dict(arguments or {}), dict(summary or {}),
                         tokens, error, result)
+        if to_model is not None:
+            ev.sent_to_model = to_model(ev)
         self._turn_events.append(ev)
         self._write({"type": "event", **asdict(ev)})
         return ev
 
     def timed_call(self, kind: str, name: str, arguments: dict, fn: Callable[[], Any],
-                   summarize: Callable[[Any], dict] | None = None) -> TraceEvent:
+                   summarize: Callable[[Any], dict] | None = None,
+                   to_model: Callable[[TraceEvent], str] | None = None) -> TraceEvent:
         """Run fn, timing it; a failure is recorded as an error event, never raised."""
         started_at, start = now_iso(), self.perf()
         try:
             result = fn()
         except Exception as exc:  # noqa: BLE001 - a failed call is evidence, not a crash
             return self.record(kind, name, "error", (self.perf() - start) * 1000, arguments=arguments,
-                               error=str(exc), started_at=started_at)
+                               error=str(exc), started_at=started_at, to_model=to_model)
         return self.record(kind, name, "ok", (self.perf() - start) * 1000, arguments=arguments,
-                           summary=summarize(result) if summarize else {}, result=result, started_at=started_at)
+                           summary=summarize(result) if summarize else {}, result=result, started_at=started_at,
+                           to_model=to_model)
 
     def turn_events(self) -> list[TraceEvent]:
         return list(self._turn_events)
@@ -99,7 +105,29 @@ def _line(ev: TraceEvent) -> str:
     return head + "  " + "  ".join(parts)
 
 
+def _readable(text: str) -> str:
+    """A payload as "<header line>\\n<JSON>" with its JSON pretty-printed; anything else unchanged."""
+    head, _, body = text.partition("\n")
+    try:
+        return head + "\n" + json.dumps(json.loads(body), indent=2) if body else text
+    except json.JSONDecodeError:
+        return text
+
+
+def _indent(text: str, pad: str = "        ") -> str:
+    return "\n".join(pad + line for line in text.splitlines())
+
+
 def format_trace(events: list[TraceEvent]) -> str:
+    """One line per event, then the model's response (model events) and what went back to the model."""
     total = sum(e.duration_ms for e in events)
-    head = f"trace: {len(events)} events, {_duration(total)} in total"
-    return "\n".join([head] + [_line(e) for e in events])
+    out = [f"trace: {len(events)} events, {_duration(total)} in total"]
+    for e in events:
+        out.append(_line(e))
+        if e.kind == "model" and e.result is not None:
+            out.append(f"      model response: {e.result}")
+        if e.sent_to_model is not None:
+            out.append("      sent to model:" + ("  (JSON indented here; the model gets it compact)"
+                                                  if "\n" in e.sent_to_model else ""))
+            out.append(_indent(_readable(e.sent_to_model)))
+    return "\n".join(out)

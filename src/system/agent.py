@@ -54,6 +54,13 @@ def _parse(content: str) -> tuple[str, dict]:
     return action, args
 
 
+def _observation(ev: TraceEvent) -> str:
+    """What the model is sent after a tool call: the result as compact JSON, or the error."""
+    if ev.status == "ok":
+        return f"{ev.event_id} {TOOL_NAME} result:\n{json.dumps(ev.result, separators=(',', ':'))}"
+    return f"{ev.event_id} {TOOL_NAME} error: {ev.error}"
+
+
 def _summary(result: dict) -> dict:
     return {"matched": result["matched"], "returned": [f["flow_id"] for f in result["flows"]]}
 
@@ -89,10 +96,11 @@ class Agent:
             try:
                 action, args = _parse(c.content)
             except _Rejected as exc:
-                self.tracer.record("model", "action", "rejected", c.seconds * 1000, tokens=tokens, error=str(exc),
-                                   result=c.content, started_at=started)
-                messages.append({"role": "user", "content": f"{exc} Reply with one JSON action: "
-                                                            f"{' or '.join(ACTIONS)}."})
+                retry = f"{exc} Reply with one JSON action: {' or '.join(ACTIONS)}."
+                ev = self.tracer.record("model", "action", "rejected", c.seconds * 1000, tokens=tokens,
+                                        error=str(exc), result=c.content, started_at=started,
+                                        to_model=lambda _ev: retry)
+                messages.append({"role": "user", "content": ev.sent_to_model})
                 continue
             if action == "answer":
                 self.tracer.record("model", "answer", "ok", c.seconds * 1000, tokens=tokens, result=c.content,
@@ -103,12 +111,8 @@ class Agent:
                                summary={"action": action}, result=c.content, started_at=started)
             call = {"where": args.get("where"), "limit": args.get("limit", self.default_limit)}
             ev = self.tracer.timed_call("tool", TOOL_NAME, call, lambda: self.tool.run(call["where"], call["limit"]),
-                                        summarize=_summary)
-            if ev.status == "ok":
-                observation = f"{ev.event_id} {TOOL_NAME} result:\n{json.dumps(ev.result, separators=(',', ':'))}"
-            else:
-                observation = f"{ev.event_id} {TOOL_NAME} error: {ev.error}"
-            messages.append({"role": "user", "content": observation})
+                                        summarize=_summary, to_model=_observation)
+            messages.append({"role": "user", "content": ev.sent_to_model})
         if answer is None:
             return Turn(question, stopped, "no_answer", self.tracer.turn_events())
         self.history += [{"role": "user", "content": question}, {"role": "assistant", "content": answer}]

@@ -63,3 +63,29 @@ def test_format_trace_shows_what_ran_how_long_and_the_outcome(tmp_path):
     assert "EV-0002" in lines[2] and "query_flows" in lines[2] and "2.3 ms" in lines[2]
     assert "conn_state = 'REJ'" in lines[2] and "matched 3" in lines[2]
     assert "EV-0003" in lines[3] and "error" in lines[3] and "no such column" in lines[3]
+
+
+def test_text_sent_to_the_model_is_kept_on_the_event_and_on_disk(tmp_path):
+    tr = Tracer(tmp_path, session_id="S1")
+    tr.start_turn("q")
+    ev = tr.timed_call("tool", "query_flows", {"where": "1 = 1"}, lambda: {"matched": 1},
+                       to_model=lambda e: f"{e.event_id} query_flows result:\n" + '{"matched":1}')
+    assert ev.sent_to_model == 'EV-0001 query_flows result:\n{"matched":1}'
+    assert _lines(tr.path)[-1]["sent_to_model"] == ev.sent_to_model
+    rej = tr.record("model", "action", "rejected", 1.0, result="oops", to_model=lambda e: "Not JSON. Try again.")
+    assert rej.sent_to_model == "Not JSON. Try again."
+
+
+def test_format_trace_prints_model_responses_and_what_went_back_to_the_model(tmp_path):
+    tr = Tracer(tmp_path, session_id="S1")
+    tr.start_turn("q")
+    tr.record("model", "action", "ok", 1500.0, result='{"thought": "t", "action": "query_flows", "args": {}}')
+    tr.timed_call("tool", "query_flows", {"where": "1 = 1"}, lambda: {"matched": 1},
+                  to_model=lambda e: f"{e.event_id} query_flows result:\n" + '{"matched":1,"flows":[{"flow_id":"x"}]}')
+    tr.record("model", "action", "rejected", 900.0, result="no json", error="not JSON",
+              to_model=lambda e: "Your reply was not a JSON action.")
+    text = format_trace(tr.turn_events())
+    assert 'model response: {"thought": "t", "action": "query_flows", "args": {}}' in text
+    assert "sent to model:" in text and "EV-0002 query_flows result:" in text
+    assert '"flow_id": "x"' in text           # the payload, pretty-printed
+    assert "model response: no json" in text and "Your reply was not a JSON action." in text

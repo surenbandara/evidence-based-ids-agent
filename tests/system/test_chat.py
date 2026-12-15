@@ -27,6 +27,8 @@ def test_chat_prints_each_answer_with_its_trace(config_file, monkeypatch, capsys
     assert "6 dev flows" in out
     assert "agent> Two rejected flows (EV-0002)." in out
     assert "trace: 3 events" in out and "EV-0002  tool" in out and "conn_state = 'REJ'" in out
+    assert 'model response: {"thought": "look", "action": "query_flows"' in out
+    assert "sent to model:" in out and '"flow_id": "case-000101"' in out
     traces = list((tmp_path / "runs").glob("*.jsonl"))
     assert len(traces) == 1 and str(traces[0]) in out
 

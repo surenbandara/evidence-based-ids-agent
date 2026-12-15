@@ -128,3 +128,14 @@ def test_full_context_window_ends_the_turn_with_a_hint(tmp_path, flow_db):
     turn = agent.ask("q")
     assert turn.status == "no_answer" and "/reset" in turn.answer
     assert [(e.kind, e.status) for e in turn.events] == [("model", "error")]
+
+
+def test_trace_holds_every_model_response_and_exactly_what_the_model_was_sent(make_agent):
+    agent, model, _ = make_agent(["no json here", query("conn_state = 'REJ'", 2), answer("Two.")])
+    turn = agent.ask("q")
+    rejected, action, tool, final = turn.events
+    assert rejected.result == "no json here" and action.result == query("conn_state = 'REJ'", 2)
+    assert rejected.sent_to_model == model.calls[1]["messages"][-1]["content"]
+    assert tool.sent_to_model == model.calls[2]["messages"][-1]["content"]
+    assert tool.sent_to_model.startswith("EV-0003 query_flows result:\n")
+    assert final.result == answer("Two.")
