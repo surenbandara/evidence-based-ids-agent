@@ -20,3 +20,13 @@ def test_turn_messages():
     r = revision_request([{"check": 4, "section": "observed_behaviour", "index": 0, "message": "number 44 is not in"}])
     assert "number 44 is not in" in r and "observed_behaviour" in r
     assert "JSON" in ASSESSMENT_REQUEST and "budget" in CLOSING_REQUEST.lower()
+
+
+def test_worked_example_is_a_valid_assessment():
+    from agent.prompts import EXAMPLE_ACTIONS, EXAMPLE_ASSESSMENT
+    from agent.schemas import check_assessment_shape
+    check_assessment_shape(EXAMPLE_ASSESSMENT)
+    assert [a["action"] for a in EXAMPLE_ACTIONS] == ["search_knowledge", "final"]
+    for constrained in (False, True):
+        p = system_prompt(TOOL_NAMES, constrained=constrained)
+        assert "NMAP-01" in p and '"decision": "port_scan"' in p and "case-000000" not in p

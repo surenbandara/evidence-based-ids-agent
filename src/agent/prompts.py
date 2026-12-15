@@ -22,14 +22,38 @@ _ASSESSMENT_FORMAT = """Assessment format:
   "uncertainty": [{"claim": "...", "evidence_ids": ["E1"]}]}}
 At most 4 observed_behaviour claims and at most 3 claims in each other section."""
 
-EXAMPLE = [
-    {"thought": "Start with the detector.", "action": "run_detector", "args": {"case_id": "case-000000"}},
+# The worked example: dev case case-000002 (not one of the dev trial cases), with its real tool outputs.
+EXAMPLE_CONTEXT = ("E1 run_detector: port_scan 0.993, runner-up syn_flood, margin 0.987. "
+                   "E2 inspect_traffic: state REJ, history SrR, 44 IP bytes per client packet.")
+EXAMPLE_ACTIONS = [
+    {"thought": "Detector and behaviour point to a scan; check what a reset reply means.",
+     "action": "search_knowledge", "args": {"query": "SYN answered by RST closed port scan"}},
+    {"thought": "Detector, behaviour and the passage agree.", "action": "final", "args": {}},
 ]
+EXAMPLE_SEARCH = 'E3 returned NMAP-01: "You send a SYN packet ... a RST (reset) is indicative of a non-listener."'
+EXAMPLE_ASSESSMENT = {
+    "decision": "port_scan", "certainty": "high",
+    "certainty_reason": "Margin 0.987, the SYN-then-RST behaviour matches the retrieved scan description, "
+                        "and no tool failed.",
+    "justification": {
+        "observed_behaviour": [{"claim": "The client sent a SYN and the server answered with RST "
+                                         "(history SrR, state REJ).", "evidence_ids": ["E2"]}],
+        "model_evidence": {"explained_class": None, "output_scale": "probability",
+                           "claims": [{"claim": "The detector scored port_scan 0.993, margin 0.987 over syn_flood.",
+                                       "evidence_ids": ["E1"]}]},
+        "security_interpretation": [{"claim": "In a SYN scan a RST reply marks a closed port, as in this flow.",
+                                     "passage_ids": ["NMAP-01"], "evidence_ids": ["E3", "E2"]}],
+        "uncertainty": [{"claim": "This is one flow; a scan normally spans many ports, which one flow cannot show.",
+                         "evidence_ids": ["E2"]}]}}
 
 
 def system_prompt(tool_names: tuple[str, ...], constrained: bool) -> str:
     tools = "\n".join(f"- {_TOOLS[n]}" for n in tool_names)
-    example = "\n".join(json.dumps(step) for step in EXAMPLE)
+    example = "\n".join([
+        "Example from a development case (your case will differ; never copy its numbers).",
+        f"After {EXAMPLE_CONTEXT}",
+        json.dumps(EXAMPLE_ACTIONS[0]), EXAMPLE_SEARCH, json.dumps(EXAMPLE_ACTIONS[1]),
+        "Assessment:", json.dumps(EXAMPLE_ASSESSMENT)])
     parts = [
         "You are a network security analyst investigating one network flow (one connection) from a 5G O-RAN "
         "testbed. Decide whether it is benign traffic, a SYN flood, a TCP port scan or FTP brute force, using only "
@@ -57,7 +81,7 @@ def system_prompt(tool_names: tuple[str, ...], constrained: bool) -> str:
     ]
     if not constrained:
         parts.append(_ASSESSMENT_FORMAT)
-    parts.append(f"Example turn (placeholder values):\n{example}")
+    parts.append(example)
     return "\n\n".join(parts)
 
 
