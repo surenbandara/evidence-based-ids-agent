@@ -1,54 +1,29 @@
-# Local LLM playground (Linux CPU)
+# Network flow investigation system (local, CPU only)
 
-Requires Python 3.10+ with venv, internet on first run, and a C/C++ compiler and CMake if pip builds llama-cpp-python from source. On Ubuntu/Debian, if missing: `sudo apt install python3-venv build-essential cmake` (system packages are outside the virtual environment).
+A local open-weight LLM (Qwen3-1.7B, Q8_0 GGUF, through llama-cpp-python on the CPU) answers questions about network flows from the NetsLab 5G-ORAN IDD dataset. For now it has one tool, `query_flows`: the model writes a SQL WHERE condition and gets back a JSON list of matching flows, each with its fields and how it compares with benign training traffic. Every model and tool call is traced, and each answer is printed with its trace.
 
-Run `bash run.sh` for a model menu, or `bash run.sh qwen3-1.7b`. Use `bash run.sh --list` to list candidates. Example one-shot: `bash run.sh qwen3-1.7b --prompt 'Explain variance.'`. Use `--threads 4 --context 4096 --max-tokens 512` to adjust inference. `/reset` clears conversation; `/exit` quits. No agent tools are registered.
+Needs Python 3.10+ with venv, and a C/C++ compiler and CMake if pip builds llama-cpp-python from source (Ubuntu/Debian: `sudo apt install python3-venv build-essential cmake`).
 
-Models are stored in models/<model-name>/ and reused. To use another compatible GGUF, run `bash run.sh --file /path/to/model.gguf` or add a repo and filename pattern to models.json. Repository names and model compatibility must be verified against the publisher; the downloader checks for a unique matching file and reports errors rather than guessing. Review publisher licences before downloading. The LFM model may require a newer llama.cpp backend than your installed binding provides. The /no_think suffix is a Qwen3 prompt-level request, not a guarantee.
+## The four scripts, in order
 
-First run may take several minutes for compilation and model download. Subsequent runs reuse the venv and local model. Offline runs work once dependencies and weights are installed. Timing printed is wall-clock generation time, not energy. The playground script itself has not been tested on other laptops.
+| Script | What it does | Writes |
+|---|---|---|
+| `./setup.sh [model]` | Python environment, the LLM named in `models.json` (default `qwen3-1.7b`; `--list` shows the names) and the dataset file `Network_Dataset.db` from Kaggle (needs `~/.kaggle` credentials). Skips anything already present and checks the dataset's SHA-256. | `.venv/`, `models/<model>/`, `dataset/` |
+| `./train_model.sh` | Preprocessing, the leakage-limited train/val/test split and the random-forest detector. Deterministic for a given dataset and seed. | `models/detector/` (the forest, feature spec, benign reference); `artifacts/detector/` (evaluation flows, no labels); `artifacts/evaluator/` (labels, metrics) |
+| `./generate_dataset.sh [dev\|test]` | Builds the label-free flow database the system queries, from one pool of the evaluation data. Use `dev` while building; `test` only for the final evaluation. | `system_db/flows.sqlite` |
+| `./run.sh chat` | Chat in the terminal. Each answer is followed by its trace: every model and tool call with its event ID, arguments, status, run time and result. `/reset` forgets earlier questions; `/exit` quits. | `runs/chat/<session>.jsonl` |
+| `./run.sh test` | Fast unit tests: query tool, flow database, tracing, agent loop with a scripted model, detector. | |
+| `./run.sh llm-test` | LLM check: for each question in `tests/system/sql_questions.json`, does Qwen3 write a condition that finds exactly the same flows as the reference condition? Change the questions as the tools and prompt change. | `runs/llm-test/<session>.jsonl` |
 
-## Intrusion detector
+Example: `echo "Find flows with the same history as flow case-001773." | ./run.sh chat`
 
-`.venv/bin/python -m detector.build --db dataset/Network_Dataset.db --out artifacts --seed 42` rebuilds the detector. It writes `artifacts/detector/` (what the agent may read) and `artifacts/evaluator/` (labels and metrics, which the agent never reads). Results: `docs/detector-results.md`.
+## Where things are
 
-## Investigation agent
+- `src/system/`: the running system. `query_tool.py` (query_flows), `flowdb.py` (the flow database), `trace.py` (tracing), `agent.py` (the loop), `chat.py` (terminal), `prompt.txt` (the system prompt), `llm.py` (llama-cpp wrapper). Settings: `configs/system.json`.
+- `src/detector/`: preprocessing, split and training. Results: `docs/detector-results.md`.
+- `src/evaluation/`: the only code that reads `artifacts/evaluator/` (labels). `export_flows.py` reads just the pool field to choose flows for `system_db/`. Checking answers against the true classes will look flow IDs up in `labels.jsonl`; that step is not built yet.
+- `eval/`: the frozen evaluation and dev case lists (seed 42).
 
-The agent is Qwen3-1.7B (Q8_0 GGUF), an open-weight model running locally on the CPU through llama-cpp-python. A harness drives it with four tools: `run_detector`, `inspect_traffic`, `explain_prediction` (TreeSHAP) and `search_knowledge` (BM25 over a small corpus of cited passages). Design: `docs/agent-design.md`. Prompt development on dev cases: `docs/agent-dev-log.md`.
+The running system never reads `artifacts/evaluator/`: `configs/system.json` refuses any path into it, and `system_db/flows.sqlite` has no label, pool or IP column. The query tool opens the database read-only and may read only the `flows` table.
 
-**Install.** `.venv/bin/pip install -r requirements.txt -e .`. The model file goes in `models/qwen3-1.7b/Qwen3-1.7B-Q8_0.gguf` (`bash run.sh qwen3-1.7b` downloads it).
-
-**Knowledge corpus.** `knowledge/passages.jsonl` is committed, so nothing needs fetching. To rebuild it from the sources in `knowledge/sources.json`, run `.venv/bin/python -m agent.corpus --sources knowledge/sources.json --raw knowledge/raw --out knowledge/passages.jsonl --fetch`. Leave out `--fetch` to reuse the pages already in `knowledge/raw/`. `knowledge/SOURCES.md` lists the sources and their licences.
-
-**Configurations.** `configs/baseline.json` (thinking on, free-text JSON, larger budgets), `configs/efficient.json` (thinking off, grammar-constrained JSON, the harness pre-fetches the detector and traffic evidence, compact observations) and `configs/efficient_no_classifier.json` (efficient, with `run_detector` and `explain_prediction` unavailable: the evidence-removal run).
-
-**One case.**
-
-```bash
-.venv/bin/python -m agent.investigate --case case-001773 --config configs/efficient.json [--out runs] [--run-id ID]
-```
-
-This writes `runs/<run_id>/` with `config.json` (configuration, model hash, library versions), `traces.jsonl` (every model and tool call), `assessments/<investigation_id>.json` and `reports/<investigation_id>.md`. Each assessment has a `rerun` field that holds this command.
-
-**A batch, with energy and peak memory.**
-
-```bash
-.venv/bin/python -m agent.run --config configs/efficient.json --cases eval/case_ids.txt --run-id R2-efficient [--no-energy]
-```
-
-This also writes `runs/<run_id>/run_summary.json` (per-case time, tokens, calls and energy, plus peak memory) and CodeCarbon's `emissions.csv`. A case that crashes is recorded as `harness_error` and the batch carries on.
-
-**Energy (optional, the author's choice).** CodeCarbon measures CPU energy from Intel RAPL only if `/sys/class/powercap/intel-rapl` is readable. Otherwise it estimates energy from the CPU's TDP, and `run_summary.json` records `energy_mode` as `estimate`. Making it readable needs root and lasts until reboot: `sudo chmod -R a+r /sys/class/powercap/intel-rapl`.
-
-**Evaluation.** The evaluation code is in `src/evaluation/`, the only code that reads labels. The cases were selected once (seed 42) and frozen in `eval/`:
-
-```bash
-.venv/bin/python -m evaluation.select_cases --labels artifacts/evaluator/labels.jsonl --predictions artifacts/detector/predictions.jsonl --out eval [--dev]
-.venv/bin/python -m evaluation.evaluate --run runs/R1-baseline --run runs/R2-efficient --run runs/R3-no-classifier \
-    --labels artifacts/evaluator/labels.jsonl --cases eval/cases.json --predictions artifacts/detector/predictions.jsonl \
-    --out eval --audit R1-baseline=4 --audit R2-efficient=8
-```
-
-`evaluate` writes `eval/metrics_<run_id>.json` and `eval/results.md`. With `--audit` it also writes `eval/audit_claims_<run_id>.csv` and `eval/audit_investigations_<run_id>.csv` for the manual audit; once those sheets exist, they are never overwritten. Run `evaluate` again after filling them in to add the manual unsupported-claim rate.
-
-**Tests.** `.venv/bin/pytest -q` runs in about a minute, with a scripted stand-in for the model. `.venv/bin/pytest -m slow -q` runs the real model.
+The previous four-tool agent (detector, traffic inspection, SHAP explanation, knowledge search) is on branch `agent`.

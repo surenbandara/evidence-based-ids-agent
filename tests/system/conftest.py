@@ -1,0 +1,64 @@
+"""Shared system test helpers: a handful of hand-made flows, a small benign reference and a flow database."""
+import json
+from pathlib import Path
+
+import pytest
+
+from system.flowdb import build_flow_db
+
+REPO = Path(__file__).parents[2]
+
+
+def _flow(case_id, proto, service, port, state, history, duration, sp, dp, sib, dib, sb=0.0, db=0.0):
+    observed = {"proto": proto, "service": service, "duration": duration, "src_bytes": sb, "dst_bytes": db,
+                "missed_bytes": 0, "src_pkts": sp, "dst_pkts": dp, "src_ip_bytes": sib, "dst_ip_bytes": dib,
+                "conn_state": state, "history": history, "dst_port": port, "http_requests": 0, "any_get": 0,
+                "any_http_error": 0, "any_file": 0, "file_bytes_max": 0.0}
+    return {"case_id": case_id, "observed": observed, "features": [duration, sb, db, float(sp), float(dp)]}
+
+
+FLOWS = [
+    _flow("case-000101", "tcp", "-", 27419, "REJ", "SrR", 0.024896, 7, 2, 308, 80),
+    _flow("case-000102", "udp", "dns", 53, "SF", "Dd", 0.667524, 6, 6, 468, 2868, 120.0, 2500.0),
+    _flow("case-000103", "tcp", "ftp", 21, "SF", "ShAdDaFf", 2.435023, 7, 7, 396, 448, 30.0, 80.0),
+    _flow("case-000104", "tcp", "-", 39391, "REJ", "SrR", 0.044994, 7, 2, 308, 80),
+    _flow("case-000105", "tcp", "-", 443, "OTH", "RRR", 1.570203, 14, 0, 560, 0),
+    _flow("case-000106", "icmp", "-", 0, "OTH", "-", 0.0, 1, 0, 84, 0),
+]
+OTHER_POOL = [_flow("case-000999", "tcp", "-", 22, "RSTO", "ShR", 0.019967, 6, 2, 256, 88)]
+
+_PCTS = {"p1": 0.0, "p5": 1.0, "p25": 2.0, "p50": 5.0, "p75": 10.0, "p95": 100.0, "p99": 1000.0}
+REFERENCE = {
+    "n_connections": 1234,
+    "numeric": {name: dict(_PCTS) for name in (
+        "duration", "src_bytes", "dst_bytes", "missed_bytes", "src_pkts", "dst_pkts", "src_ip_bytes",
+        "dst_ip_bytes", "src_bytes_per_pkt", "dst_bytes_per_pkt", "http_requests", "file_bytes_max")},
+    "categorical": {
+        "proto": {"tcp": 0.5, "udp": 0.45, "icmp": 0.05},
+        "service": {"-": 0.4, "dns": 0.3, "ftp": 0.001},
+        "conn_state": {"SF": 0.7, "REJ": 0.0003, "OTH": 0.03},
+        "dst_port_range": {"well_known": 0.7, "registered": 0.26, "dynamic": 0.0003, "not_applicable": 0.04},
+        "history": {"Dd": 0.07},
+    },
+}
+
+
+@pytest.fixture
+def cases_file(tmp_path) -> Path:
+    path = tmp_path / "cases.jsonl"
+    path.write_text("".join(json.dumps(c) + "\n" for c in FLOWS + OTHER_POOL))
+    return path
+
+
+@pytest.fixture
+def reference_file(tmp_path) -> Path:
+    path = tmp_path / "benign_reference.json"
+    path.write_text(json.dumps(REFERENCE))
+    return path
+
+
+@pytest.fixture
+def flow_db(tmp_path, cases_file) -> Path:
+    out = tmp_path / "system_db" / "flows.sqlite"
+    build_flow_db(cases_file, [c["case_id"] for c in FLOWS], out, {"pool": "dev"})
+    return out

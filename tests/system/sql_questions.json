@@ -1,0 +1,16 @@
+[
+  {"question": "Show me flow case-001773.", "reference": "flow_id = 'case-001773'"},
+  {"question": "Find all rejected connections.", "reference": "conn_state = 'REJ'"},
+  {"question": "Which flows went to FTP on port 21?", "reference": "dst_port = 21"},
+  {"question": "List the UDP flows.", "reference": "proto = 'udp'"},
+  {"question": "Find TCP connections that the client reset.", "reference": "proto = 'tcp' AND conn_state = 'RSTO'"},
+  {"question": "Which flows lasted more than 1 second?", "reference": "duration > 1"},
+  {"question": "Find flows to well-known ports where the server sent no packets.", "reference": "dst_port_range = 'well_known' AND dst_pkts = 0"},
+  {"question": "Which flows have the same history as flow case-001773?", "reference": "history = 'SrR'"},
+  {"question": "Find flows where the client sent more than 10 packets.", "reference": "src_pkts > 10"},
+  {"question": "Show the DNS flows.", "reference": "service = 'dns'"},
+  {"question": "Which flows went to port 443?", "reference": "dst_port = 443"},
+  {"question": "Find flows where the client sent fewer than 45 IP bytes per packet.", "reference": "src_ip_bytes_per_pkt < 45"},
+  {"question": "Find flows to the same destination port as flow case-011202.", "reference": "dst_port = 22"},
+  {"question": "Find TCP flows to registered ports that were rejected.", "reference": "proto = 'tcp' AND dst_port_range = 'registered' AND conn_state = 'REJ'"}
+]

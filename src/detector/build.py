@@ -1,8 +1,9 @@
 """One command that rebuilds the detector and everything the agent tools need (spec 7.10).
 
-    python -m detector.build --db dataset/Network_Dataset.db --out artifacts --seed 42
+    python -m detector.build --db dataset/Network_Dataset.db --out artifacts --models models/detector --seed 42
 
-Writes agent-readable files to <out>/detector/ and evaluator-only files (labels, metrics) to <out>/evaluator/.
+Writes the trained detector (model, feature spec, benign reference) to --models, the label-free evaluation flows
+(cases, predictions) to <out>/detector/ and evaluator-only files (labels, metrics) to <out>/evaluator/.
 """
 import argparse
 import logging
@@ -42,12 +43,12 @@ def _per_class(cls: pd.Series, mask: pd.Series) -> dict[str, int]:
     return {c: int(((cls == c) & mask).sum()) for c in CLASSES}
 
 
-def run_build(db_path: Path, out_dir: Path, seed: int) -> dict:
+def run_build(db_path: Path, out_dir: Path, models_dir: Path, seed: int) -> dict:
     started = datetime.now(timezone.utc).isoformat(timespec="seconds")
-    db_path, out_dir = Path(db_path), Path(out_dir)
+    db_path, out_dir, mod = Path(db_path), Path(out_dir), Path(models_dir)
     det, ev = out_dir / "detector", out_dir / "evaluator"
-    det.mkdir(parents=True, exist_ok=True)
-    ev.mkdir(parents=True, exist_ok=True)
+    for d in (det, ev, mod):
+        d.mkdir(parents=True, exist_ok=True)
 
     dataset_sha256 = file_sha256(db_path)
     conn, counts = load_connections(db_path)
@@ -105,7 +106,7 @@ def run_build(db_path: Path, out_dir: Path, seed: int) -> dict:
         single.append(perf_counter() - start)
     predict_seconds_single_flow = float(np.median(single))
 
-    model_path = det / "model.joblib"
+    model_path = mod / "model.joblib"
     joblib.dump(rf, model_path, compress=3)
     model_id = file_sha256(model_path)
 
@@ -116,10 +117,10 @@ def run_build(db_path: Path, out_dir: Path, seed: int) -> dict:
     cases, labels = build_cases(conn, X, pool, seed)
     predictions = predict_cases(rf, cases, encoder.feature_names, model_id)
 
-    write_json(det / "model.json", {"model_id": model_id, "classes": [str(c) for c in rf.classes_],
+    write_json(mod / "model.json", {"model_id": model_id, "classes": [str(c) for c in rf.classes_],
                                     "params": rf.get_params(), "file": model_path.name})
-    write_json(det / "feature_spec.json", encoder.to_spec())
-    write_json(det / "benign_reference.json", reference)
+    write_json(mod / "feature_spec.json", encoder.to_spec())
+    write_json(mod / "benign_reference.json", reference)
     write_jsonl(det / "cases.jsonl", cases)
     write_jsonl(det / "predictions.jsonl", predictions)
 
@@ -158,11 +159,12 @@ def run_build(db_path: Path, out_dir: Path, seed: int) -> dict:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Build the intrusion detector and its case store.")
     parser.add_argument("--db", type=Path, required=True, help="path to Network_Dataset.db")
-    parser.add_argument("--out", type=Path, default=Path("artifacts"), help="output root")
+    parser.add_argument("--out", type=Path, default=Path("artifacts"), help="evaluation data root")
+    parser.add_argument("--models", type=Path, default=Path("models/detector"), help="where the detector goes")
     parser.add_argument("--seed", type=int, default=SEED)
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-    run_build(args.db, args.out, args.seed)
+    run_build(args.db, args.out, args.models, args.seed)
     return 0
 
 

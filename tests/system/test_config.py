@@ -1,0 +1,48 @@
+import json
+
+import pytest
+
+from system.config import load_config
+from tests.system.conftest import REPO
+
+VALID = {
+    "model_path": "models/qwen3-1.7b/Qwen3-1.7B-Q8_0.gguf",
+    "db_path": "system_db/flows.sqlite",
+    "benign_reference_path": "models/detector/benign_reference.json",
+    "prompt_path": "src/system/prompt.txt",
+    "trace_dir": "runs/chat",
+    "seed": 42, "n_threads": 6, "n_ctx": 8192, "thinking": False,
+    "sampling": {"temperature": 0.7, "top_p": 0.8, "top_k": 20, "min_p": 0.0, "repeat_penalty": 1.0},
+    "max_model_calls": 6, "max_tokens": 400, "default_limit": 5, "query_seconds": 2.0,
+}
+
+
+def _write(tmp_path, data):
+    path = tmp_path / "c.json"
+    path.write_text(json.dumps(data))
+    return path
+
+
+def test_paths_are_resolved_against_the_repo_root(tmp_path):
+    cfg = load_config(_write(tmp_path, VALID), root=tmp_path)
+    assert cfg.db_path == tmp_path / "system_db/flows.sqlite" and cfg.max_model_calls == 6
+    assert cfg.sampling["top_k"] == 20 and cfg.thinking is False
+
+
+@pytest.mark.parametrize("change", [{"extra": 1}, {"seed": None}])
+def test_missing_or_unknown_keys_are_refused(tmp_path, change):
+    data = {k: v for k, v in {**VALID, **change}.items() if v is not None}
+    with pytest.raises(ValueError, match="keys"):
+        load_config(_write(tmp_path, data), root=tmp_path)
+
+
+@pytest.mark.parametrize("key", ["db_path", "benign_reference_path", "model_path"])
+def test_paths_into_the_evaluator_folder_are_refused(tmp_path, key):
+    with pytest.raises(ValueError, match="evaluator"):
+        load_config(_write(tmp_path, {**VALID, key: "artifacts/evaluator/labels.jsonl"}), root=tmp_path)
+
+
+def test_the_repo_config_loads():
+    cfg = load_config(REPO / "configs" / "system.json")
+    assert cfg.db_path == REPO / "system_db" / "flows.sqlite"
+    assert cfg.benign_reference_path == REPO / "models" / "detector" / "benign_reference.json"
