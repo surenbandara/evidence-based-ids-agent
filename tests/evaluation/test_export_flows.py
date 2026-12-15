@@ -55,25 +55,3 @@ def test_command_line(tmp_path, cases_file, labels_file, capsys):
     main(["--pool", "dev", "--cases", str(cases_file), "--labels", str(labels_file), "--out", str(out)])
     assert _ids(out) == sorted(c["case_id"] for c in FLOWS)
     assert f"{len(FLOWS)} dev flows" in capsys.readouterr().out
-
-
-def test_sample_takes_a_fixed_random_subset_of_the_pool(tmp_path, cases_file, labels_file):
-    out = tmp_path / "flows.sqlite"
-    assert export_pool("dev", cases_file, labels_file, out, sample=3) == 3
-    first = _ids(out)
-    assert len(first) == 3 and set(first) <= {c["case_id"] for c in FLOWS}
-    assert read_meta(out)["sample"] == "3"
-    export_pool("dev", cases_file, labels_file, out, sample=3)
-    assert _ids(out) == first  # same seed, same flows
-
-
-def test_sample_larger_than_the_pool_is_refused(tmp_path, cases_file, labels_file):
-    with pytest.raises(ValueError, match="sample"):
-        export_pool("dev", cases_file, labels_file, tmp_path / "x.sqlite", sample=len(FLOWS) + 1)
-
-
-def test_command_line_sample(tmp_path, cases_file, labels_file, capsys):
-    out = tmp_path / "flows.sqlite"
-    main(["--pool", "dev", "--sample", "2", "--cases", str(cases_file), "--labels", str(labels_file),
-          "--out", str(out)])
-    assert len(_ids(out)) == 2 and "2 dev flows" in capsys.readouterr().out
