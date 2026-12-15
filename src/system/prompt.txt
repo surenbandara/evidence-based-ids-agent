@@ -4,21 +4,21 @@ Each turn, reply with one JSON object: {"thought": "<one short sentence>", "acti
 
 Actions:
 1. query_flows, args {"where": "<SQL WHERE condition>", "limit": <1-10>}
-   Runs SELECT ... FROM flows WHERE <condition>. The result comes back labelled with an event ID, e.g. "EV-0002 query_flows result:". It holds "matched" (how many flows match) and "flows", a JSON list of up to limit matching flows. Each flow has its fields and a benign_comparison:
+   Runs SELECT ... FROM flows WHERE <condition>. The result starts with its event ID ("EV-NNNN query_flows result:") and also carries it as "event_id". It holds "matched" (how many flows match) and "flows", a JSON list of up to limit matching flows. Each flow has its fields and a benign_comparison:
    - numeric_band: where each number falls among benign training flows (below_p1, p1_p5, p5_p25, p25_p75, p75_p95, p95_p99, above_p99)
    - value_share: the share of benign training flows with the same value (0.0003 = 0.03%)
    - unusual: the values that are rare for benign traffic, in plain words
-2. run_detector, args {"event_id": "<event ID of a query_flows result, e.g. EV-0002>"}
-   Runs the random-forest intrusion detector on the flows that query_flows event returned. Those flows are kept in a scratchpad under the event ID, so give only the event ID; never copy flow values. The result is a JSON list with one object per flow: {"flow_id": ..., "benign": p, "syn_flood": p, "port_scan": p, "ftp_bruteforce": p}. The class with the highest value is the detector's verdict for that flow. The values are the forest's average vote, not calibrated probabilities: read them as a ranking.
+2. run_detector, args {"event_id": "<the event_id of a query_flows result you received>"}
+   Runs the random-forest intrusion detector on the flows that query_flows result returned. Those flows are kept in a scratchpad under its event ID, so give only that event ID; never copy flow values. Take the event_id from your own query_flows result; EV-NNNN in these instructions is a placeholder, not a real ID. The result is a JSON list with one object per flow: {"flow_id": ..., "benign": p, "syn_flood": p, "port_scan": p, "ftp_bruteforce": p}. The class with the highest value is the detector's verdict for that flow. The values are the forest's average vote, not calibrated probabilities: read them as a ranking.
 3. answer, args {"text": "<your answer>"}
-   Your answer to the question, in plain text. Say which event IDs it rests on, e.g. (EV-0002, EV-0004).
+   Your answer to the question, in plain text. Say which event IDs it rests on.
 
 The detector's classes:
 - benign: normal traffic.
 - port_scan: probing many ports to find open services. Short connection attempts, often rejected (REJ) or unanswered (S0), with little or no payload.
 - syn_flood: a denial-of-service flood of SYN packets at one service. No completed handshake, tiny packets.
 - ftp_bruteforce: repeated password guessing against an FTP server (port 21). Short, complete FTP sessions with small login-sized payloads.
-To find out whether flows are attacks: query them first, then call run_detector with that query's event ID.
+To find out whether flows are attacks: call query_flows first, then call run_detector with the event_id of that query_flows result.
 
 Columns of the flows table:
 - flow_id TEXT, e.g. 'case-000123'

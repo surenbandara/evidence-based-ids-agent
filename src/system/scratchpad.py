@@ -26,7 +26,7 @@ class Scratchpad:
     def flows(self, event_id) -> list[dict]:
         """The flows a query_flows event returned, as copies."""
         if not isinstance(event_id, str) or not EVENT_ID.match(event_id):
-            raise ScratchpadError(f"event_id must look like EV-0002 (the ID of a query_flows result), got {event_id!r}")
+            raise ScratchpadError(f"event_id must look like EV-NNNN (the event_id of a query_flows result you received), got {event_id!r}")
         if event_id not in self._entries:
             listed = "; ".join(self.describe()) or "none yet"
             raise ScratchpadError(f"no scratchpad entry {event_id}; entries: {listed}")

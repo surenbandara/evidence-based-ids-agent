@@ -67,6 +67,7 @@ def test_query_then_answer_returns_the_text_and_its_trace(make_agent):
     observation = model.calls[1]["messages"][-1]
     assert observation["role"] == "user" and observation["content"].startswith("EV-0002 query_flows result:\n")
     sent = json.loads(observation["content"].split("\n", 1)[1])
+    assert list(sent)[0] == "event_id" and sent["event_id"] == "EV-0002"
     assert sent["matched"] == 2 and [f["flow_id"] for f in sent["flows"]] == ["case-000101", "case-000104"]
     assert model.calls[0]["schema"] == ACTION_SCHEMA and model.calls[0]["messages"][0] == {"role": "system",
                                                                                             "content": "SYS"}

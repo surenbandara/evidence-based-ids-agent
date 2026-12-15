@@ -61,10 +61,12 @@ def _parse(content: str) -> tuple[str, dict]:
 
 
 def _observation(ev: TraceEvent) -> str:
-    """What the model is sent after a tool call: the result as compact JSON, or the error."""
-    if ev.status == "ok":
-        return f"{ev.event_id} {ev.name} result:\n{json.dumps(ev.result, separators=(',', ':'))}"
-    return f"{ev.event_id} {ev.name} error: {ev.error}"
+    """What the model is sent after a tool call: the result as compact JSON, or the error.
+    A query result also carries its own event_id, so the model can point run_detector at it."""
+    if ev.status != "ok":
+        return f"{ev.event_id} {ev.name} error: {ev.error}"
+    payload = {"event_id": ev.event_id, **ev.result} if isinstance(ev.result, dict) else ev.result
+    return f"{ev.event_id} {ev.name} result:\n{json.dumps(payload, separators=(',', ':'))}"
 
 
 def _query_summary(result: dict) -> dict:

@@ -14,8 +14,8 @@ def test_flows_come_back_from_a_query_entry():
 
 @pytest.mark.parametrize("event_id, message", [
     ("EV-0009", "no scratchpad entry EV-0009; entries: EV-0002 \\(query_flows, 2 items\\)"),
-    ("case-000101", "event_id must look like EV-0002"),
-    (None, "event_id must look like EV-0002"),
+    ("case-000101", "event_id must look like EV-NNNN"),
+    (None, "event_id must look like EV-NNNN"),
     ("EV-0004", "EV-0004 is a run_detector result"),
     ("EV-0006", "EV-0006 returned no flows"),
 ])
