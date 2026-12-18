@@ -8,7 +8,6 @@ from system.config import ROOT
 from system.detector_tool import Detector, DetectorError
 from system.flowdb import build_flow_db
 from system.query_tool import FlowQuery
-from tests.system.conftest import REFERENCE
 
 
 def _jsonl(path):
@@ -21,7 +20,7 @@ def test_predictions_from_queried_flows_match_the_build(trained_detector, tmp_pa
     cases = _jsonl(cases_path)[:40]
     db = tmp_path / "flows.sqlite"
     build_flow_db(cases_path, [c["case_id"] for c in cases], db, {"pool": "dev"})
-    flows = FlowQuery(db, REFERENCE, 2.0).run("1 = 1", 10)["flows"]
+    flows = FlowQuery(db, 2.0).run("1 = 1", 10)["flows"]
     out = Detector(models).predict(flows)
     stored = {p["case_id"]: p["class_scores"] for p in _jsonl(preds_path)}
     assert [o["flow_id"] for o in out] == [f["flow_id"] for f in flows]
@@ -60,8 +59,7 @@ REAL_PREDS = ROOT / "artifacts" / "detector" / "predictions.jsonl"
 @pytest.mark.skipif(not (REAL_MODELS.is_dir() and REAL_DB.is_file() and REAL_PREDS.is_file()),
                     reason="needs train_model.sh and generate_dataset.sh output")
 def test_real_detector_on_real_flows_matches_its_stored_predictions():
-    reference = json.loads((REAL_MODELS / "benign_reference.json").read_text())
-    tool = FlowQuery(REAL_DB, reference, 2.0)
+    tool = FlowQuery(REAL_DB, 2.0)
     stored = {p["case_id"]: p["class_scores"] for p in _jsonl(REAL_PREDS)}
     detector = Detector(REAL_MODELS)
     for where in ["conn_state = 'REJ'", "service = 'ftp'", "proto = 'udp'", "dst_port = 443", "duration > 100"]:

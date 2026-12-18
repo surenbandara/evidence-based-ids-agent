@@ -6,16 +6,11 @@ result covers the flow the question names. The model's text answer is not checke
 
     ./run.sh llm-test
 """
-import json
+import dataclasses
 
 import pytest
 
-from system.agent import Agent
-from system.config import load_config
-from system.detector_tool import Detector
-from system.query_tool import FlowQuery
-from system.trace import Tracer
-from tests.system.conftest import REPO
+from system.agent import Agent, Limits
 
 QUESTIONS = [
     ("Is flow case-001773 an attack? Check it with the intrusion detector.", "case-001773"),
@@ -24,23 +19,13 @@ QUESTIONS = [
 ]
 
 
-@pytest.fixture(scope="module")
-def system():
-    cfg = load_config(REPO / "configs" / "system.json")
-    for path in (cfg.db_path, cfg.model_path, cfg.benign_reference_path, cfg.detector_dir / "model.json"):
-        if not path.is_file():
-            pytest.skip(f"{path} is missing; run setup.sh, train_model.sh and generate_dataset.sh first")
-    from system.llm import LlamaChatModel
-    flows = FlowQuery(cfg.db_path, json.loads(cfg.benign_reference_path.read_text()), cfg.query_seconds)
-    return cfg, LlamaChatModel.from_config(cfg), flows, Detector(cfg.detector_dir), Tracer(REPO / "runs" / "llm-test")
-
-
 @pytest.mark.slow
 @pytest.mark.parametrize("question, flow_id", QUESTIONS, ids=[f"d{i + 1}" for i in range(len(QUESTIONS))])
-def test_model_points_run_detector_at_its_query(system, question, flow_id):
-    cfg, model, flows, detector, tracer = system
-    agent = Agent(model, tracer, flows=flows, detector=detector, system_prompt=cfg.prompt_path.read_text(),
-                  max_model_calls=4, max_tokens=cfg.max_tokens, default_limit=cfg.default_limit)
+def test_model_points_run_detector_at_its_query(llm_system, question, flow_id):
+    cfg, model, tools, tracer = llm_system
+    agent = Agent(model, tracer, tools, system_prompt=cfg.prompt_path.read_text(),
+                  limits=dataclasses.replace(Limits.from_config(cfg), max_model_calls=4),
+                  default_limit=cfg.default_limit)
     turn = agent.ask(question)
     tools = [e for e in turn.events if e.kind == "tool"]
     print(f"\n  question: {question}")

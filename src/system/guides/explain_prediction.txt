@@ -1,0 +1,11 @@
+explain_prediction, args {"query_event_id": "<the event_id of a query_flows result>", "detector_event_id": "<the event_id of the run_detector result made on that query>"}
+Explains with TreeSHAP why the detector gave each flow its verdict. Copy both IDs from your run_detector result: its "query_event_id" and its "event_id". The result is one object per flow: {"flow_id": ..., "class": the detector's verdict, "score": the detector's value for that class, "base_value": ..., "features": [{"feature": "<column>", "value": <the flow's value>, "shap": <number>}, ...], "rest": <number>}.
+
+How to read it:
+- base_value: the detector's average value for that class before it looks at this flow (about 0.25: the four classes were equally common in its training data).
+- shap: how much this column of this flow moved the score away from base_value. Positive: pushed the flow towards the class. Negative: pushed it away from the class. The larger the size, the stronger the influence.
+- base_value + all shap values in features + rest = score. features holds the 5 columns with the strongest influence, strongest first; rest is all other columns together.
+- feature is a column of the flows table and value is this flow's value in it (history covers the history letters).
+- Example: {"feature": "conn_state", "value": "REJ", "shap": 0.11} means the connection was rejected, and that raised the flow's score for its class by 0.11.
+- TreeSHAP explains how the detector reached its verdict, not whether the verdict is right. A column with a large positive shap whose value inspect_traffic shows is unusual for benign traffic is strong evidence for the verdict; a negative shap is evidence against it.
+When you explain a verdict, name the strongest features with their values and say whether each pushed towards or away from the class.

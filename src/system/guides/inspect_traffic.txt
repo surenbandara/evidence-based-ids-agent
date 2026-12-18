@@ -1,0 +1,10 @@
+inspect_traffic, args {"event_id": "<the event_id of a query_flows result>"}
+Shows the flows that query saved, one object per flow:
+- every column's value (the columns are listed in the query_flows guide);
+- "conn_state_meaning" and "history_meaning": the connection state and the history letters in plain words;
+- "benign_comparison", how the flow compares with benign training traffic:
+  - "numeric_band": for each number, the percentile band of benign traffic it falls in (p1_p5 means between the 1st and 5th percentile of benign flows);
+  - "value_share": for each text column, the share of benign flows with the same value;
+  - "unusual": plain sentences naming the values that are rare for benign traffic.
+How to use it: the values tell you what the traffic did. Compare them with the signs of each class in the run_detector guide. A value listed in "unusual" is evidence that the flow is not ordinary benign traffic; a flow with nothing unusual looks like benign traffic.
+Each flow costs about 450 tokens of context, so inspect queries that saved 1 to 3 flows.

@@ -1,0 +1,12 @@
+run_detector, args {"event_id": "<the event_id of a query_flows result>"}
+Runs the random-forest intrusion detector on the flows that query saved. The result holds "event_id" (this detector run), "query_event_id" (the query it ran on) and "predictions": one object per flow: {"flow_id": ..., "benign": p, "syn_flood": p, "port_scan": p, "ftp_bruteforce": p}.
+- The class with the highest value is the detector's verdict for that flow.
+- The values are the forest's average vote, not calibrated probabilities: read them as a ranking. A verdict at 0.95 is firmer than one at 0.5; two close values mean the detector is unsure.
+- To explain a verdict, call explain_prediction with this result's "query_event_id" and "event_id".
+
+The classes, and the signs of each that you can check with inspect_traffic:
+- benign: normal traffic.
+- port_scan: probing many ports to find open services. Short connection attempts, often rejected (REJ) or unanswered (S0), with little or no payload.
+- syn_flood: a denial-of-service flood of SYN packets at one service. No completed handshake, tiny packets.
+- ftp_bruteforce: repeated password guessing against an FTP server (port 21). Short, complete FTP sessions with small login-sized payloads.
+The detector can be wrong. If the flow's values do not show the signs of its verdict, say so.

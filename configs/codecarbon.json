@@ -1,0 +1,14 @@
+{
+  "country_iso_code": "LKA",
+  "cpu_power_w": 15,
+  "ram_power_w": 10,
+  "pue": 1.0,
+  "notes": {
+    "about": "Machine settings for CodeCarbon (src/system/energy.py), used by ./run.sh chat|llm-test --hw-mon. CodeCarbon runs offline: nothing is sent over the network.",
+    "machine": "HP EliteBook 840 G10, Intel Core i7-1355U (12 threads), 2 x 16 GB DDR5-5600 SODIMM.",
+    "country_iso_code": "Three-letter country code of the electricity grid; CO2 = energy x that grid's carbon intensity.",
+    "cpu_power_w": "Used only when the RAPL energy counter cannot be read (run without sudo): CodeCarbon then estimates CPU power from the machine's CPU load as cpu_power_w x (0.1 + 0.9 x load^3), i.e. 10% of it when idle and all of it at full load. 15 W is this CPU's rated long-term power (RAPL long_term max_power_uw). CodeCarbon does not know the i7-1355U and would otherwise assume 4 W per thread = 48 W. With sudo, CPU energy is measured by RAPL and this is ignored.",
+    "ram_power_w": "RAM is always estimated: CodeCarbon counts 5 W per memory module on x86; this laptop has 2 modules (it would otherwise guess 4, i.e. 20 W).",
+    "pue": "Power usage effectiveness: 1.0 for a laptop (no data-centre cooling overhead)."
+  }
+}

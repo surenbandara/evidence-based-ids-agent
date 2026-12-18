@@ -10,11 +10,14 @@ VALID = {
     "db_path": "system_db/flows.sqlite",
     "benign_reference_path": "models/detector/benign_reference.json",
     "detector_dir": "models/detector",
+    "knowledge_path": "knowledge/passages.jsonl",
     "prompt_path": "src/system/prompt.txt",
+    "guides_dir": "src/system/guides",
     "trace_dir": "runs/chat",
+    "investigations_dir": "runs/investigations",
     "seed": 42, "n_threads": 6, "n_ctx": 8192, "thinking": False,
     "sampling": {"temperature": 0.7, "top_p": 0.8, "top_k": 20, "min_p": 0.0, "repeat_penalty": 1.0},
-    "max_model_calls": 6, "max_tokens": 400, "default_limit": 5, "query_seconds": 2.0,
+    "max_model_calls": 6, "max_tokens": 400, "max_seconds": 300.0, "default_limit": 5, "query_seconds": 2.0,
 }
 
 
@@ -27,6 +30,8 @@ def _write(tmp_path, data):
 def test_paths_are_resolved_against_the_repo_root(tmp_path):
     cfg = load_config(_write(tmp_path, VALID), root=tmp_path)
     assert cfg.db_path == tmp_path / "system_db/flows.sqlite" and cfg.max_model_calls == 6
+    assert cfg.guides_dir == tmp_path / "src/system/guides" and cfg.max_seconds == 300.0
+    assert cfg.investigations_dir == tmp_path / "runs/investigations"
     assert cfg.sampling["top_k"] == 20 and cfg.thinking is False
 
 
@@ -37,7 +42,7 @@ def test_missing_or_unknown_keys_are_refused(tmp_path, change):
         load_config(_write(tmp_path, data), root=tmp_path)
 
 
-@pytest.mark.parametrize("key", ["db_path", "benign_reference_path", "model_path", "detector_dir"])
+@pytest.mark.parametrize("key", ["db_path", "benign_reference_path", "model_path", "detector_dir", "knowledge_path"])
 def test_paths_into_the_evaluator_folder_are_refused(tmp_path, key):
     with pytest.raises(ValueError, match="evaluator"):
         load_config(_write(tmp_path, {**VALID, key: "artifacts/evaluator/labels.jsonl"}), root=tmp_path)

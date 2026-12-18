@@ -77,3 +77,49 @@ def trained_detector(tmp_path_factory):
     run_build(db, root / "artifacts", root / "models", seed=42)
     return root / "models", root / "artifacts" / "detector" / "cases.jsonl", \
         root / "artifacts" / "detector" / "predictions.jsonl"
+
+
+_SOURCE = {"organisation": "Example Org", "retrieved": "2026-12-14", "licence": "test only"}
+TINY_PASSAGES = [
+    {"passage_id": "TINY-SYN-01", "source": {**_SOURCE, "title": "SYN flooding", "url": "https://example.org/syn"},
+     "text": "A SYN flood sends many SYN segments and never completes the handshake, leaving half-open "
+             "connections that exhaust the server's connection backlog. SYN cookies prevent it."},
+    {"passage_id": "TINY-SCAN-01", "source": {**_SOURCE, "title": "Port scanning", "url": "https://example.org/scan"},
+     "text": "A port scan probes many ports on a host to discover listening services; closed ports answer "
+             "with a reset."},
+    {"passage_id": "TINY-FTP-01", "source": {**_SOURCE, "title": "Password guessing", "url": "https://example.org/ftp"},
+     "text": "Password guessing repeatedly tries passwords against a login service such as FTP; failed "
+             "logins return reply code 530. Account lockout prevents it."},
+    {"passage_id": "TINY-ZEEK-01",
+     "source": {**_SOURCE, "title": "Zeek connection states", "url": "https://example.org/zeek"},
+     "text": "In Zeek, the connection state REJ means the connection attempt was rejected by the responder."},
+]
+
+
+@pytest.fixture
+def knowledge_file(tmp_path) -> Path:
+    path = tmp_path / "knowledge" / "passages.jsonl"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("".join(json.dumps(p) + "\n" for p in TINY_PASSAGES))
+    return path
+
+
+@pytest.fixture(scope="session")
+def llm_system():
+    """The real system for the slow LLM checks: (config, Qwen3, the five tools, a tracer writing to runs/llm-test).
+    Loaded once for all of them; with --hw-mon each question is also a hardware-monitored run."""
+    from system.config import load_config
+    from system.hwmon import monitor_from_env
+    from system.tools import Tools
+    from system.trace import Tracer
+
+    cfg = load_config(REPO / "configs" / "system.json")
+    for path in (cfg.db_path, cfg.model_path, cfg.benign_reference_path, cfg.detector_dir / "model.json",
+                 cfg.knowledge_path):
+        if not path.is_file():
+            pytest.skip(f"{path} is missing; run setup.sh, train_model.sh and generate_dataset.sh first")
+    from system.llm import LlamaChatModel
+    tracer = Tracer(REPO / "runs" / "llm-test", monitor=monitor_from_env(REPO / "runs" / "llm-test"))
+    yield cfg, LlamaChatModel.from_config(cfg), Tools.from_config(cfg), tracer
+    if tracer.monitor:
+        tracer.monitor.close()  # wait for the last question's hardware graphs (./run.sh llm-test --hw-mon)

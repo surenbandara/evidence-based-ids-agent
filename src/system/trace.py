@@ -1,6 +1,11 @@
 """Tracing: every model call and every tool call becomes an event with an ID, its arguments, status, run time and
 outcome. Events are appended to runs/chat/<session>.jsonl the moment they happen, and each answer is printed with
-the events of its turn.
+the events of its turn. With a hardware monitor (system.hwmon), each turn is also one monitored run.
+
+A trace file holds, in order: one "session" record (what the run used: settings, file hashes, versions, so it can be
+replayed with system.replay), then for each question a "turn" record, its "event" records and an "answer" record.
+Each question is its own investigation, so its events are numbered from EV-0001: an event is identified by its
+session, turn and event ID.
 """
 import json
 import time
@@ -32,8 +37,20 @@ class TraceEvent:
     sent_to_model: str | None = None  # the exact text that went back to the model because of this event
 
 
+@dataclass
+class Step:
+    """A harness step that is not a model or tool call (prepare, validate, report): timed and shaded like events."""
+    name: str
+    started_at: str
+    duration_ms: float
+    kind: str = "step"
+
+
 class Tracer:
-    def __init__(self, trace_dir: Path, session_id: str | None = None, perf: Callable[[], float] = time.perf_counter):
+    def __init__(self, trace_dir: Path, session_id: str | None = None, perf: Callable[[], float] = time.perf_counter,
+                 monitor=None, investigations_dir: Path | None = None):
+        self.monitor = monitor  # a system.hwmon.HardwareMonitor, or None
+        self.investigations_dir = Path(investigations_dir) if investigations_dir is not None else None
         self.session_id = session_id or datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
         self.path = Path(trace_dir) / f"{self.session_id}.jsonl"
         self.path.parent.mkdir(parents=True, exist_ok=True)
@@ -41,17 +58,66 @@ class Tracer:
         self.turn = 0
         self._count = 0
         self._turn_events: list[TraceEvent] = []
+        self._turn_steps: list[Step] = []
+        self._turn_lines: list[str] = []
+
+    @property
+    def investigation_id(self) -> str:
+        """Each turn is one investigation: INV-<session>-<turn>."""
+        return f"INV-{self.session_id}-{self.turn:03d}"
+
+    @property
+    def investigation_dir(self) -> Path | None:
+        """Where this investigation's response, validation, report, trace and hardware results go (or None)."""
+        return self.investigations_dir / self.investigation_id if self.investigations_dir is not None else None
 
     def _write(self, line: dict) -> None:
+        text = json.dumps(line, default=str)
         with self.path.open("a") as fh:
-            fh.write(json.dumps(line, default=str) + "\n")
+            fh.write(text + "\n")
+        if line.get("turn") == self.turn and self.turn:
+            self._turn_lines.append(text)
 
-    def start_turn(self, question: str) -> int:
+    def turn_records(self) -> list[dict]:
+        """Every record written for the current turn (its investigation), in order."""
+        return [json.loads(text) for text in self._turn_lines]
+
+    def write_session(self, info: dict) -> None:
+        """The run's settings and inputs, written once before the first question."""
+        self._write({"type": "session", "session_id": self.session_id, **info})
+
+    def start_turn(self, question: str, request: dict | None = None) -> int:
+        """request: what the caller fixed for this investigation (category, case), kept so it can be replayed."""
         self.turn += 1
-        self._turn_events = []
-        self._write({"type": "turn", "session_id": self.session_id, "turn": self.turn, "question": question,
+        self._count = 0
+        self._turn_events, self._turn_steps, self._turn_lines = [], [], []
+        self._write({"type": "turn", "session_id": self.session_id, "turn": self.turn,
+                     "investigation_id": self.investigation_id, "question": question, "request": request,
                      "at": now_iso()})
+        if self.monitor:
+            folder = self.investigation_dir
+            self.monitor.start(self.session_id, self.turn, question,
+                               run_dir=folder / "hardware" if folder is not None else None)
         return self.turn
+
+    def record_step(self, name: str, started_at: str, duration_ms: float, **details) -> Step:
+        step = Step(name, started_at, round(duration_ms, 3))
+        self._turn_steps.append(step)
+        self._write({"type": "step", "session_id": self.session_id, "turn": self.turn, "name": name,
+                     "started_at": started_at, "duration_ms": step.duration_ms, **details})
+        return step
+
+    def record_answer(self, status: str, answer: str, limit: str | None, prepared: dict | None = None,
+                      **details) -> None:
+        """How the investigation ended: its status, the answer text, which limit (if any) forced the answer, how the
+        model was prepared for it (prepared: whether the system prompt was read or cached, and how long it took), and
+        details such as the structured response and its validation."""
+        self._write({"type": "answer", "session_id": self.session_id, "turn": self.turn, "status": status,
+                     "answer": answer, "limit": limit, "prepared": prepared, **details})
+
+    def end_turn(self) -> None:
+        if self.monitor:
+            self.monitor.stop([*self.turn_events(), *self._turn_steps])
 
     def record(self, kind: str, name: str, status: str, duration_ms: float, *, arguments: dict | None = None,
                summary: dict | None = None, tokens: dict | None = None, error: str | None = None, result=None,
@@ -106,12 +172,15 @@ def _line(ev: TraceEvent) -> str:
 
 
 def _readable(text: str) -> str:
-    """A payload as "<header line>\\n<JSON>" with its JSON pretty-printed; anything else unchanged."""
-    head, _, body = text.partition("\n")
+    """A payload ("<header line>\\n<JSON>\\nBudget: ...") with its JSON line pretty-printed; anything else unchanged."""
+    lines = text.split("\n")
+    if len(lines) < 2:
+        return text
     try:
-        return head + "\n" + json.dumps(json.loads(body), indent=2) if body else text
+        body = json.dumps(json.loads(lines[1]), indent=2)
     except json.JSONDecodeError:
         return text
+    return "\n".join([lines[0], body, *lines[2:]])
 
 
 def _indent(text: str, pad: str = "        ") -> str:

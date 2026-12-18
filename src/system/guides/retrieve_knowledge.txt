@@ -1,0 +1,6 @@
+retrieve_knowledge, args {"keywords": ["<keyword>", ...]}
+Searches a local collection of security sources (MITRE ATT&CK, IETF RFCs, the Nmap and Zeek documentation) and returns the 3 best-matching passages: {"passage_id", "document_id", "title", "organisation", "url", "text", "score"}.
+- Use it when a flow is an attack: the passages say how the attack works and how to prevent or mitigate it.
+- Give 2 to 5 specific keywords, e.g. ["SYN flood", "mitigation"], ["port scan", "network service discovery"], ["FTP", "password guessing", "account lockout"].
+- An empty list means nothing matched: try other keywords.
+- In your answer, match what the passages describe to what you observed in the flow. Cite each passage you use as {"evidence_id": "<this result's event ID>", "passage_id": "<its passage_id>"} in the claim's source_citations; the system adds the document details. Use only what the passages say; do not add advice of your own.

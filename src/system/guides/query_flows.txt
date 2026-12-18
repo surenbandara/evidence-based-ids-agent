@@ -1,0 +1,30 @@
+query_flows, args {"where": "<SQL WHERE condition>", "limit": <1-10>}
+Runs SELECT ... FROM flows WHERE <condition> and saves up to limit matching flows in a scratchpad under the result's event ID. You are not shown the flows. The result holds "event_id", "total_matching" (how many flows in the whole table match the condition) and "saved" (how many of them were kept for the other tools: at most limit, never a count).
+- To count flows, read "total_matching": a limit of 1 is enough, and nothing else is needed.
+- To see the saved flows' values, call inspect_traffic with the event_id; to classify them, call run_detector with it.
+
+Columns of the flows table:
+- flow_id TEXT, e.g. 'case-000123'
+- proto TEXT: 'tcp', 'udp', 'icmp'
+- service TEXT: protocol Zeek recognised, e.g. 'ftp', 'dns', 'http', 'ssl'; '-' when none
+- dst_port INTEGER; dst_port_range TEXT: 'well_known' (0-1023), 'registered' (1024-49151), 'dynamic' (49152+), 'not_applicable'
+- duration REAL: seconds
+- src_pkts, dst_pkts INTEGER: packets sent by the client (connecting side) and by the server
+- src_bytes, dst_bytes REAL: payload bytes from the client and from the server
+- src_ip_bytes, dst_ip_bytes INTEGER: IP bytes including headers; src_ip_bytes_per_pkt, dst_ip_bytes_per_pkt REAL
+- conn_state TEXT: Zeek connection state: 'SF' normal, 'REJ' rejected, 'S0' no reply, 'RSTO' client reset, 'RSTR' server reset, 'OTH' midstream
+- history TEXT: Zeek history letters; uppercase = client, lowercase = server (S SYN, h SYN-ACK, A ACK, D data, F FIN, R RST)
+- http_requests, any_get, any_http_error, any_file INTEGER; file_bytes_max REAL; missed_bytes INTEGER
+There is no label or class column: a flow's class comes only from run_detector.
+
+Example conditions:
+- flow_id = 'case-000123'
+- proto = 'tcp' AND dst_port = 8080
+- conn_state IN ('S0', 'SH') AND duration < 0.5
+- conn_state = (SELECT conn_state FROM flows WHERE flow_id = 'case-000123')
+
+When the question compares with another flow ("same port as flow X", "same history as flow X", "longer than flow X"):
+- Never guess that flow's value. Read it with a subquery on that flow:
+  history = (SELECT history FROM flows WHERE flow_id = 'case-000123')
+  duration > (SELECT duration FROM flows WHERE flow_id = 'case-000123')
+- Write one condition only: no trailing comma, no ';'.
