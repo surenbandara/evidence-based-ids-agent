@@ -17,7 +17,7 @@ flow with real tools, cites the tool result behind every claim (checked by a det
 its resource and energy cost, with one change that reduces that cost.
 
 **Data and classes.** The Zeek flow records of NetsLab-5GORAN-IDD (Abed Zadeh et al., 2025), not its packets or radio
-telemetry (why: Appendix N): benign traffic and three attacks, SYN flood (MITRE ATT&CK T1499.001), TCP port scan (T1046) and FTP password guessing (T1110.001).
+telemetry (why: Appendix N): benign traffic and three attacks, SYN flood (MITRE ATT&CK T1499.001), TCP port scan (T1046) and FTP password guessing (T1110.001) (why these: Appendix O).
 
 ## 2. Scientific background
 **The O-RAN testbed.** O-RAN splits a 5G base station into radio, distributed and central units (O-RU, O-DU, O-CU).
@@ -414,6 +414,22 @@ the system prompt cut its preparation by 71% and the energy by 8% per case, with
     - What I did not do: I did not compare language models. `models.json` also names Qwen3-4B and LFM2.5-1.2B, and
       `setup.sh` can download them, but I did not run them on the evaluation. A larger model may reason better, at a
       cost in memory and time; trying Qwen3-4B is future work (Section 6).
+  - **This over that, at a glance** (measured: I ran it; argued: reasoned, not run):
+
+| Chosen | Over | Why | Basis |
+|---|---|---|---|
+| Random forest | A single decision tree, the dataset paper's model | 5 errors against 7; benign false alarms 0.0007 against 0.0008 | measured |
+| Random forest | A small neural network | At most 5 errors left to remove; SHAP only approximate; higher cost | argued |
+| 100 trees, depth 20, at least 5 samples per leaf | The 7 other settings of the grid (100 or 300 trees, depth 20 or unlimited, 1 or 5 per leaf) | Best validation macro F1 (0.9991); on a tie, the smallest model | measured |
+| Class-balanced weights | SMOTE oversampling, as in the authors' code | The authors oversample before the split, so synthetic copies reach the test set | from the data audit |
+| Qwen3-1.7B at 8 bits | Qwen3-4B at 4 bits (in `models.json`) | 2.4 times the parameters: more memory and slower on a CPU | argued, not run |
+| Qwen3-1.7B at 8 bits | LFM2.5-1.2B (in `models.json`) | Not compared | not run |
+| 8 bits | 4 bits for the same model | 8 bits already fits in about 3 GB, so I did not need to give up precision | argued |
+| Non-thinking mode, with `reasoning` and `plan` fields | Qwen3's thinking mode | Thinking cannot run under the JSON grammar | design constraint |
+| A local open-weight model | ChatGPT, Claude or Gemini as the agent | Not allowed by the assignment; the data stays on the machine | assignment rule |
+
+  - **More reading:** the detector, `docs/final-report/intrusion-model.md` (sections 6 and 7) and
+    `docs/detector-design.md`; the language model, `docs/final-report/decisions/design-decisions.md` (section 1.2).
 - N. Why the flow records, not the packets or the radio telemetry.
   - **The three kinds of data** (Abed Zadeh et al., 2025): packets captured at the O-CU (about 28 million); Zeek flow
     records built from them (1,723,817 flows, published as `Network_Dataset.db`); and radio telemetry that the O-DU
@@ -432,3 +448,33 @@ the system prompt cut its preparation by 71% and the energy by 8% per case, with
     connection state and history (for example `S0` and `REJ`), bytes and packets in each direction, and duration (Zeek
     conn.log documentation). The detector's features, the agent's traffic observations and the knowledge passages
     therefore describe the same fields, and each record is an event the agent can be asked to investigate.
+  - **More reading:** `docs/netslab-5goran-idd-data-audit.md` (what is in the archive and the data problems) and
+    `docs/netslab-5goran-idd-architecture.md` (the testbed and where each kind of data is captured).
+- O. Why these three attacks (more reading: `docs/attack-class-selection.md`).
+  - **Three stages of an attack, three mechanisms:** discovery (TCP port scan, T1046), credential access (FTP password
+    guessing, T1110.001) and impact (SYN flood, T1499.001). Each investigation can cite a specific technique rather
+    than a generic "DoS".
+  - **Each uses TCP differently, so each leaves its own trace in a flow record:** the SYN flood, refused or half-open
+    attempts at a few service ports (`history` `Sr` 73%, `Sh` 18%); the port scan, single refused probes spread over
+    44,294 ports (`REJ` 99.97%); FTP guessing, complete short sessions to port 21 (`SF` 87%, 4.2 s on average); benign
+    traffic, long sessions (31.5 s on average). These traces can be explained in plain words and checked against the
+    values.
+  - **Citable sources for each:** an ATT&CK technique and a protocol reference (RFC 4987, the Nmap Reference Guide,
+    RFC 959), which the knowledge base needs.
+  - **Built-in hard cases:** a scan probe that hits port 80 or 22 looks like a flood flow, and 1,016 refused FTP
+    connections to port 6969 look like scan probes (port scan and FTP share 126 identical feature vectors). The
+    evaluation's hard cases come from these.
+  - **Enough real, distinct data after cleaning.** The other candidates:
+
+| Not chosen | Why |
+|---|---|
+| ICMP flood | Zeek merges a flood into very few flows: 17 involve the edge server |
+| SQL injection; XSS | 95 and 435 real connections |
+| UDP port scan | 38 distinct feature vectors |
+| SSH brute force | The same mechanism as FTP guessing, with a quarter of the data (1,826 flows) |
+| OS fingerprinting | The same tool as the TCP scan; 1,246 feature vectors shared with it |
+| DoS and DDoS as separate classes | They differ only in the number of attackers, which one flow cannot show |
+
+  UDP flood, Slowloris, HTTP login guessing and directory guessing were also possible; I kept one class per attack
+  stage.
+
