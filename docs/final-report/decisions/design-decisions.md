@@ -61,6 +61,11 @@ flowchart TD
 - **Decision:** a quantised model that runs on my laptop CPU (13th-gen Intel Core i7-1355U): Qwen3-1.7B, Q8_0.
 - **Why:** the assignment requires an open, local model; local execution keeps the network data on the machine and
   lets me measure what an investigation costs on modest hardware. This is a design aim, not a privacy guarantee.
+- **Why this one:** Apache-2.0 weights with a GGUF file from its publishers; 1.8 GB at 8 bits, and the process peaks
+  at about 3 GB, so it runs on a laptop without a GPU; Qwen3 has a non-thinking mode and is evaluated on agent tasks
+  (Qwen Team, 2025).
+- **Not done:** I did not compare language models. `models.json` also names Qwen3-4B and LFM2.5-1.2B; trying the 4B
+  model is future work (section 5). The detector choice is argued in `docs/final-report/intrusion-model.md`, section 6.
 
 ### 1.3 ReAct with an explicit plan
 - **Problem:** a plain ReAct loop can keep choosing actions without a goal or a check that it is making progress.

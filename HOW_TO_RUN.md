@@ -20,7 +20,7 @@ evaluation. `sudo` is needed only to read the CPU's energy counter (RAPL); witho
 
 | # | When | Command | Writes |
 |---|---|---|---|
-| 1 | Once, first | `./setup.sh` | `.venv/`, the model in `models/`, the dataset in `dataset/` (needs Kaggle credentials) |
+| 1 | Once, first | `./setup.sh` | `.venv/`; the model in `models/` (1.8 GB from Hugging Face); the dataset in `dataset/` (210 MB from Kaggle, needs Kaggle credentials; its SHA-256 is checked) |
 | 2 | Once, after 1 | `./train_model.sh` | the detector in `models/detector/`; labels and metrics in `artifacts/evaluator/` |
 | 3 | After 2, to check | `./run.sh test` | nothing; about 2 minutes |
 | 4 | To try the agent | `./generate_dataset.sh dev` then `./run.sh investigate "Investigate flow case-000002. Is it benign or an attack?"` | `runs/investigations/<ID>/`: report, response.json, validation.json, trace.json |

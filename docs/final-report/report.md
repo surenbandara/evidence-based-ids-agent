@@ -51,8 +51,8 @@ An audit of the data found three problems, and I fixed each: HTTP and file recor
 (collapsed to one row per connection); the same connection was recorded at up to three capture points (split by
 connection group); and duplicates were extensive (each feature vector and class kept once across the splits). The
 authors' code oversamples with SMOTE before the split (NetsLab-Demo, 2025); I use class-balanced weights instead. The
-detector is a 100-tree random forest (Breiman, 2001) on 75 features without IP addresses or ports
-(`docs/final-report/intrusion-model.md`).
+detector is a 100-tree random forest (Breiman, 2001) on 75 features without IP addresses or ports; why a forest:
+Appendix M.
 
 ### 3.2 Agent harness
 **Figure 1** shows the architecture.
@@ -60,7 +60,7 @@ detector is a 100-tree random forest (Breiman, 2001) on 75 features without IP a
 ![Figure 1: architecture](figures/architecture.png)
 
 - **Model:** Qwen3-1.7B, 8-bit GGUF (Qwen Team, 2025), run by llama-cpp-python on 6 CPU threads; context 8,192 tokens,
-  temperature 0.7, seed 42.
+  temperature 0.7, seed 42; why this model: Appendix M.
 - **Replies:** one JSON object per reply, constrained by a grammar: `reasoning`, `plan`, the action and its arguments.
 - **System prompt:** explains event IDs, the scratchpad of results, every database column and coded value, and what
   each tool does; "if no result shows something, do not state it". It has no examples and does not say when to use a
@@ -380,3 +380,33 @@ the system prompt cut its preparation by 71% and the energy by 8% per case, with
 | 20 held-out cases with hard ones; labels read only after the runs | A fair test that includes the detector's errors | All 4 wrong decisions are hard cases |
 | Report decision accuracy and verified accuracy | Incomplete means a check failed, not a wrong decision | 16 of 20 right; 0 of 20 verified |
 | Audit every claim with fixed rules (R1–R4) | Repeatable, and the same for every claim | 38 of 150 claims unsupported |
+
+- M. Why a random forest and Qwen3-1.7B.
+  - **The detector, a random forest** (the full argument and numbers: `docs/final-report/intrusion-model.md`,
+    sections 6 and 7.3):
+    - The assignment suggests a random forest or a small neural network. I measured the forest against the model the
+      dataset paper uses, a decision tree (Abed Zadeh et al., 2025). On 11,601 test flows the forest reaches macro F1
+      0.9996 with 5 errors, and a 29-node tree 0.9995 with 7. With so little left to gain, a neural network could
+      remove at most those 5 errors, at a higher cost. I argued this; I did not train one.
+    - I kept the forest rather than the tree because it made fewer errors and fewer false alarms on benign traffic
+      (0.0007 against 0.0008); averaging many decorrelated trees makes it less dependent on any single split
+      (Breiman, 2001).
+    - Exact explanations: TreeSHAP computes exact Shapley values for tree models in polynomial time (Lundberg et al.,
+      2020); for a neural network they must be approximated (Lundberg & Lee, 2017). The agent cites these values as
+      evidence, so exactness matters.
+    - Low cost: it trains in 0.97 s on the laptop CPU (the 8-model grid search in 19 s), the file is 428 KB, and one
+      flow is classified in 3.9 ms, without a GPU.
+    - Few preprocessing choices: trees need no feature scaling, and class-balanced weights replace SMOTE.
+  - **The language model, Qwen3-1.7B at 8 bits (Q8_0)**:
+    - The assignment allows only open models with downloadable weights and a documented licence, running locally.
+      Qwen3-1.7B has Apache-2.0 weights, and its publishers provide the GGUF file that llama.cpp runs on a CPU.
+    - It fits my laptop, which has no GPU. At 1.7 billion parameters, 16-bit weights would take about 3.4 GB; at
+      8 bits the file is 1.8 GB, and the whole process peaked at about 3 GB of memory (Table 3).
+    - Qwen3 offers a non-thinking mode and is evaluated on agent tasks (Qwen Team, 2025). I use the non-thinking mode,
+      because the JSON grammar makes every reply start with `{`; the `reasoning` and `plan` fields take thinking's
+      place.
+    - The exercise is about energy-efficient investigation: with this model an investigation used about 8 kJ of CPU
+      energy (Table 3).
+    - What I did not do: I did not compare language models. `models.json` also names Qwen3-4B and LFM2.5-1.2B, and
+      `setup.sh` can download them, but I did not run them on the evaluation. A larger model may reason better, at a
+      cost in memory and time; trying Qwen3-4B is future work (Section 6).
