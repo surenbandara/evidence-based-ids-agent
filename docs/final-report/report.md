@@ -1,6 +1,8 @@
 # An Energy-Efficient Local Agent for Evidence-Based Network Intrusion Investigation
 
-*Every scientific statement carries a citation; the references are at the end.*
+*Every scientific statement carries a citation; the references are at the end. I used Claude and ChatGPT as coding
+assistants to develop the code base and prepare this report; neither is part of the submitted system, which runs only
+the local open-weight model.*
 
 ## 1. Introduction
 
