@@ -30,6 +30,8 @@ A local open-weight LLM (Qwen3-1.7B, Q8_0 GGUF, through llama-cpp-python on the 
 
 Needs Python 3.10+ with venv, and a C/C++ compiler and CMake if pip builds llama-cpp-python from source (Ubuntu/Debian: `sudo apt install python3-venv build-essential cmake`).
 
+**To run everything in order** (setup, training, the evaluation runs, scoring, audit, figures and the report PDF), follow the step table in `HOW_TO_RUN.md`, section 0.
+
 ## The four scripts, in order
 
 | Script | What it does | Writes |

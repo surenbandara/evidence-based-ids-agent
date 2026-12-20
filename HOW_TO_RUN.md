@@ -8,8 +8,34 @@ llama-cpp-python; no cloud model or service is used by the system.
 | Language model | Qwen3-1.7B-Q8_0.gguf from <https://huggingface.co/Qwen/Qwen3-1.7B-GGUF> (downloaded by `setup.sh`) | Apache-2.0 |
 | Dataset | NetsLab 5G-ORAN IDD, Kaggle `netslabdemo/netslab-5g-oran-idd`, <https://doi.org/10.34740/kaggle/ds/7416931> | CC BY 4.0 |
 | Knowledge passages | MITRE ATT&CK, IETF RFCs, Nmap and Zeek documentation: `knowledge/SOURCES.md` | per source, in that file |
-| Python packages | `requirements.txt` (ranges), `requirements-lock.txt` (the exact versions used for the reported runs) | per package | Tested on Ubuntu 22.04 with an Intel Core i7-1355U
-(6 threads used), 32 GB RAM (the model process peaks at about 3 GB), Python 3.10.12.
+| Python packages | `requirements.txt` (ranges), `requirements-lock.txt` (the exact versions used for the reported runs) | per package |
+
+Tested on Ubuntu 22.04 with an Intel Core i7-1355U (6 threads used), 32 GB RAM (the model process peaks at about
+3 GB), Python 3.10.12.
+
+## 0. Run everything, in order
+
+Each step says when to run it and what it writes. Steps 1-4 are needed once; steps 5-11 reproduce the reported
+evaluation. `sudo` is needed only to read the CPU's energy counter (RAPL); without it energy is estimated.
+
+| # | When | Command | Writes |
+|---|---|---|---|
+| 1 | Once, first | `./setup.sh` | `.venv/`, the model in `models/`, the dataset in `dataset/` (needs Kaggle credentials) |
+| 2 | Once, after 1 | `./train_model.sh` | the detector in `models/detector/`; labels and metrics in `artifacts/evaluator/` |
+| 3 | After 2, to check | `./run.sh test` | nothing; about 2 minutes |
+| 4 | To try the agent | `./generate_dataset.sh dev` then `./run.sh investigate "Investigate flow case-000002. Is it benign or an attack?"` | `runs/investigations/<ID>/`: report, response.json, validation.json, trace.json |
+| 5 | Before the evaluation | `./generate_dataset.sh eval` then `PYTHONPATH=src .venv/bin/python -m evaluation.select_cases --seed 42` | the held-out flow table; `artifacts/evaluation/questions.jsonl` (20 questions + the diagnostic), labels only in `artifacts/evaluator/` |
+| 6 | Improved run: 20 cases, one process | section 6, "improved" | 20 investigation folders, one chat session |
+| 7 | Baseline run: 3 cases, a process each | section 6, "baseline" | 3 investigation folders |
+| 8 | Evidence-removal diagnostic | section 5, question 21 | 1 folder, marked as diagnostic |
+| 9 | After all runs: scores (labels are read only here) | section 5 and 6, `evaluation.score` | `artifacts/evaluator/scores-<name>.json` |
+| 10 | After 9: audit, faithfulness, figures | section 5, "Audit and figures" | `results/evaluation/audit-sheet.md`, `audit.json`; `artifacts/evaluation/faithfulness-<name>.json`; `docs/final-report/figures/results_*.png` |
+| 11 | Last: the report as PDF | `python3 docs/final-report/build_pdf.py` | `docs/final-report/report.pdf` |
+| - | Any time: rerun a saved investigation | `./run.sh replay results/evaluation/baseline/session-20261220T165344Z.jsonl` | reruns the sample investigation and reports any difference |
+
+The runs I report are copied from `runs/` (not in git) to `results/evaluation/`: `improved/`, `baseline/`,
+`diagnostic/`, `run1/`, `run2/` and `scores/`. The sample incident (baseline case 1) is also in
+`docs/final-report/sample/`.
 
 ## 1. One-time setup
 
@@ -109,15 +135,31 @@ sudo ./run.sh investigate --category full_investigation --diagnostic no-knowledg
 Then score the 20 runs; the diagnostic is left out automatically:
 
 ```bash
-PYTHONPATH=src .venv/bin/python -m evaluation.score --name baseline runs/investigations/INV-...   # the 20 folders
+PYTHONPATH=src .venv/bin/python -m evaluation.score --name improved runs/investigations/INV-<session>-*   # the 20
 ```
 
-- **What it reports:** accuracy (with a 95% Wilson interval), macro F1, false-positive rate, coverage, abstention and
-  incomplete rates, accuracy on decided cases, tool completion, evidence resolution, and the confusion matrix.
-- **Unsupported-claim rate:** comes from the manual audit, passed as
-  `--audit audit.json` = `[{"investigation_id", "claims_checked", "unsupported"}]`.
-- **Undecided cases:** `insufficient_evidence` and incomplete investigations count as wrong.
+- **What it reports:** decision accuracy (the stated decision, with a 95% Wilson interval), macro F1 and the
+  false-positive rate; the same counting only verified investigations (incomplete means a check failed, not a wrong
+  decision); tool completion, evidence resolution and the confusion matrix.
+- **Unsupported-claim rate:** from the audit, passed as `--audit results/evaluation/audit.json`.
 - **Output:** `artifacts/evaluator/scores-<name>.json`.
+
+**Audit and figures** (after the scores):
+
+```bash
+PYTHONPATH=src .venv/bin/python -m evaluation.audit_sheet runs/investigations/INV-<session>-*   # rules R1-R4 per claim
+PYTHONPATH=src .venv/bin/python -m evaluation.score --name improved --audit results/evaluation/audit.json \
+    runs/investigations/INV-<session>-*
+PYTHONPATH=src .venv/bin/python -m evaluation.faithfulness --name improved runs/investigations/INV-<session>-*
+.venv/bin/python docs/final-report/figures/make_results.py --run "Run 1=results/evaluation/run1" \
+    --run "Run 2=results/evaluation/run2" --run "Final run=results/evaluation/improved" \
+    --baseline results/evaluation/baseline --improved results/evaluation/improved
+```
+
+- `audit_sheet` writes `results/evaluation/audit-sheet.md` (every claim beside the result it cites, and the rule
+  results) and `audit.json`. I reviewed and approved the sheet.
+- `faithfulness` gives F1-F3: the validator's result, reasoning-to-action agreement and the TreeSHAP erasure tests.
+- `make_results.py` draws the run comparison and the baseline-against-improved figure.
 
 The case plan and the scoring rules are in `docs/final-report/evaluation-cases.md`.
 
@@ -139,8 +181,11 @@ PYTHONPATH=src .venv/bin/python -m evaluation.score --name improved runs/investi
 # baseline, as reported: the first 3 questions, each in its own process (or run them one by one)
 head -3 artifacts/evaluation/questions.jsonl | .venv/bin/python -c "import json,sys;[print(json.loads(l)['question']) for l in sys.stdin]" \
   | while IFS= read -r q; do sudo ./run.sh investigate --category full_investigation --hw-mon "$q" < /dev/null; done
+PYTHONPATH=src .venv/bin/python -m evaluation.score --name baseline runs/investigations/INV-<baseline folders>
+# the same 3 cases from the improved run, then the comparison
+PYTHONPATH=src .venv/bin/python -m evaluation.score --name improved-same3 runs/investigations/INV-<chat session>-00{1,2,3}
 PYTHONPATH=src .venv/bin/python -m evaluation.score --compare artifacts/evaluator/scores-baseline.json \
-                                                             artifacts/evaluator/scores-improved.json
+                                                             artifacts/evaluator/scores-improved-same3.json
 ```
 
 The comparison table gives, for each configuration:

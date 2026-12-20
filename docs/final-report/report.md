@@ -239,7 +239,7 @@ decision, which the detector and the traffic still supported.
 
 | Decision | Why | Effect on the same 6 cases |
 |---|---|---|
-| Answers are final: the validator reports instead of turning answers back (after run 2) | Run 1 spent 79% of its time on turned-back answers and ended 10 of its 11 finished cases `insufficient_evidence` | mean time 940 → 454 → 297 s; decisions right 0 → 2 → 6 of 6 |
+| Answers are final: the validator reports instead of turning answers back (after run 2) | Run 1 spent 78% of its time on turned-back answers and ended 10 of its 11 finished cases `insufficient_evidence` | mean time 940 → 454 → 297 s; decisions right 0 → 2 → 6 of 6 |
 | After every tool result, name the required tools still needed (after a development check) | The model answered before searching the knowledge base | all required tools used 1 → 3 → 6 of 6 |
 | Cache the system prompt (Part 4.2) | 38 s to prepare it for every case | 0 s after the first case; −7.8% energy |
 
@@ -319,7 +319,18 @@ the system prompt cut its preparation by 71% and the energy by 8% per case, with
 - E. Sample incident report, its assessment (`response.json`), validation and trace: `docs/final-report/sample/`
   (baseline case 1, the case in the video).
 - F. Hardware graphs: the `hardware/` folder of each investigation in `results/evaluation/`; reasoning: each trace.
-- G. How to run: `HOW_TO_RUN.md`; dependency versions: `requirements-lock.txt`.
+- G. How to run, in order (each command, when to run it and what it writes: `HOW_TO_RUN.md`, section 0;
+  dependency versions: `requirements-lock.txt`).
+  1. Once: `./setup.sh` (environment, model, dataset), then `./train_model.sh` (the detector), then `./run.sh test`.
+  2. To try the agent: `./generate_dataset.sh dev`, then `./run.sh investigate "Investigate flow case-000002. Is it
+     benign or an attack?"`.
+  3. For the evaluation: `./generate_dataset.sh eval` and `python -m evaluation.select_cases --seed 42` (20 label-free
+     questions and the diagnostic).
+  4. The runs: improved, the 20 questions in one `sudo ./run.sh chat --category full_investigation --hw-mon`; baseline,
+     the first 3 each in its own `sudo ./run.sh investigate …`; the diagnostic with `--diagnostic no-knowledge`.
+  5. After the runs: `python -m evaluation.score` (labels are read only here), `evaluation.audit_sheet`,
+     `evaluation.faithfulness`, then `figures/make_results.py` and `build_pdf.py`.
+  6. Any time: `./run.sh replay <session>.jsonl` reruns a saved investigation and reports any difference.
 - H. Raw results and resource logs: `results/evaluation/` (baseline, improved, diagnostic, runs 1 and 2, scores,
   audit sheet and `audit.json`).
 - I. Demonstration video: VIDEO-LINK (under 5 minutes).
@@ -350,3 +361,22 @@ the system prompt cut its preparation by 71% and the energy by 8% per case, with
     and 9293, the Nmap Reference Guide (two pages) and the Zeek conn.log documentation, retrieved 2026-12-14; each
     source's URL, licence and SHA-256 are in `knowledge/SOURCES.md`.
   - **Code:** MIT licence, <https://github.com/surenbandara/evidence-based-ids-agent>.
+- L. My main decisions, simply. The full record, with the evidence for each, is `docs/final-report/decisions/design-decisions.md`.
+
+| Decision | Why | Effect or evidence |
+|---|---|---|
+| Benign plus SYN flood, TCP port scan and FTP password guessing | Three different attack stages (impact, discovery, credential access) with different mechanisms | `docs/attack-class-selection.md` |
+| One row per connection, split by connection group, duplicates removed, no SMOTE | The data audit found cross-joined rows, the same connection at three capture points, heavy duplication and oversampling before the split | No leakage between the splits (Appendix A) |
+| A random forest, measured against a decision tree | Exact TreeSHAP explanations and a cheap CPU model; the dataset paper reports a decision tree | Macro F1 0.9996 against 0.9995 for a 29-node tree |
+| Qwen3-1.7B (8-bit) on the CPU | An open-weight model that runs locally on a laptop | About 3 GB of memory; 300–840 s per case |
+| Five specialised tools; results saved by event ID | Every claim must point to a real result | 98% of cited evidence IDs resolve |
+| Replies as grammar-constrained JSON | A small model must always give a usable action | Only non-JSON replies are sent back |
+| A prompt with facts and no examples | Examples were copied; removing them also removed facts the query tool needs | Counting works again with three facts |
+| The category fixed by the harness | The model gave `flow_query` about 100% probability for every flow question | All 20 cases run as full investigations |
+| Context compaction at 75% | Long investigations outgrew 8,192 tokens | Case 17 was compacted once and still decided right |
+| Answers are final; the validator reports | Run 1 spent 78% of its time on turned-back answers | Same 6 cases: 940 → 297 s; decisions right 0 → 6 |
+| Name the required tools still needed after each result | The model answered before searching the knowledge base | Required tools used: 1 → 6 of 6 cases |
+| Cache the system prompt (the efficiency change) | 38 s to prepare it for every case | −71% preparation, −7.8% energy, identical answers |
+| 20 held-out cases with hard ones; labels read only after the runs | A fair test that includes the detector's errors | All 4 wrong decisions are hard cases |
+| Report decision accuracy and verified accuracy | Incomplete means a check failed, not a wrong decision | 16 of 20 right; 0 of 20 verified |
+| Audit every claim with fixed rules (R1–R4) | Repeatable, and the same for every claim | 38 of 150 claims unsupported |
