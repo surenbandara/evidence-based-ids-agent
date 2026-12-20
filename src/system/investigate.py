@@ -1,6 +1,6 @@
 """One investigation from the command line: ask one question, print its trace and report, and exit.
 
-    python -m system.investigate "<question>" [--category C] [--case case-NNNNNN] [--config ...] [--max-calls N]
+    python -m system.investigate "<question>" [--category C] [--case FLOW_ID] [--config ...] [--max-calls N]
                                  [--max-seconds S] [--max-tokens N] [--n-ctx N]
     HW_MON=1 python -m system.investigate ...      also graphs the hardware over the investigation
 
@@ -16,7 +16,7 @@ from system.chat import add_flags, open_system, show
 def main(argv: list[str] | None = None, model=None) -> int:
     p = argparse.ArgumentParser(description="Investigate one question.")
     p.add_argument("question")
-    p.add_argument("--case", help="the case to investigate (case-NNNNNN), instead of the one the question names")
+    p.add_argument("--case", help="the case to investigate (an actual flow ID), instead of the one the question names")
     add_flags(p)
     a = p.parse_args(argv)
     system = open_system(a, model)

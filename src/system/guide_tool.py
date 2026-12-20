@@ -10,9 +10,10 @@ from system.explain_tool import TOOL_NAME as EXPLAIN
 from system.inspect_tool import TOOL_NAME as INSPECT
 from system.knowledge_tool import TOOL_NAME as KNOWLEDGE
 from system.query_tool import TOOL_NAME as QUERY
+from system.scratchpad import TOOL_NAME as READ
 
 TOOL_NAME = "tool_guide"
-GUIDED_TOOLS = (QUERY, INSPECT, DETECTOR, EXPLAIN, KNOWLEDGE)
+GUIDED_TOOLS = (QUERY, INSPECT, DETECTOR, EXPLAIN, KNOWLEDGE, READ)
 
 
 class GuideError(ValueError):

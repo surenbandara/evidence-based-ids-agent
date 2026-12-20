@@ -1,0 +1,6 @@
+read_scratchpad reads stored tool results from this investigation only; it never queries a new flow or reruns a tool.
+Call with {} to list stored events, their source tools, fields and row counts.
+Call with event_id from that list, offset (default 0), limit (1-10, default 3), optional fields (array of top-level keys), optional flow_id (a discovered ID).
+Omit fields for complete rows. Follow next_offset until null to read every stored row. A query saves only its current page; to read other database matches, query_flows with the same where and next_offset.
+Examples of fields to request: ["duration","src_pkts","dst_pkts"] for raw flows; ["features","score","base_value","rest"] for compact explanations, or ["all_features"] for every grouped SHAP contribution.
+A read is a view of an original tool result. Cite source_event_id, not the read event ID. Use inspect_traffic for the benign comparison, not just raw attributes. If a large result was withheld, read full relevant rows in small pages before concluding.

@@ -2,7 +2,7 @@
 # Start the system, or test it.
 #
 #   ./run.sh investigate "<question>"              one investigation: Qwen3 + query_flows, inspect_traffic,
-#            [--category C] [--case case-NNNNNN]    run_detector, explain_prediction, retrieve_knowledge, tool_guide;
+#            [--category C] [--case FLOW_ID]    run_detector, explain_prediction, retrieve_knowledge, tool_guide;
 #                                                   prints its trace and report; saves response.json,
 #                                                   validation.json, report.md, trace.json and investigation.json
 #                                                   in runs/investigations/<investigation ID>/. Without --category

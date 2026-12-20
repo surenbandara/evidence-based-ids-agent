@@ -15,7 +15,7 @@ model is shown is a column it can query, with the flow's own value.
 
 Output: one JSON object per flow, {"flow_id", "class", "score", "base_value", "features": [{"feature", "value",
 "shap"}, ...: the TOP_K columns with the largest SHAP values by size], "rest": the SHAP values of the other columns
-added up}.
+added up, "all_features": every grouped contribution in descending absolute order}.
 """
 import numpy as np
 import pandas as pd
@@ -68,11 +68,14 @@ class TreeShap:
             verdict = max(CLASSES, key=lambda c: pred[c])
             k = self.detector.classes.index(verdict)
             by_column = values[i, :, k] @ self.grouping
-            top = np.argsort(-np.abs(by_column), kind="stable")[:TOP_K]
+            ordered = np.argsort(-np.abs(by_column), kind="stable")
+            top = ordered[:TOP_K]
             out.append({
                 "flow_id": flow["flow_id"], "class": verdict, "score": round(float(scores[i, k]), DECIMALS),
                 "base_value": round(self.base_value[verdict], DECIMALS),
                 "features": [{"feature": self.columns[j], "value": flow.get(self.columns[j]),
                               "shap": round(float(by_column[j]), DECIMALS)} for j in top],
-                "rest": round(float(by_column.sum() - by_column[top].sum()), DECIMALS)})
+                "rest": round(float(by_column.sum() - by_column[top].sum()), DECIMALS),
+                "all_features": [{"feature": self.columns[j], "value": flow.get(self.columns[j]),
+                                  "shap": round(float(by_column[j]), DECIMALS)} for j in ordered]})
         return out

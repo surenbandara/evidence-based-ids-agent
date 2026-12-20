@@ -19,7 +19,9 @@ def _claims(title: str, claims, sources: list) -> list[str]:
             if key not in [(x.get("evidence_id"), x.get("passage_id")) for x in sources]:
                 sources.append(s)
             refs.append(f"[source {[(x.get('evidence_id'), x.get('passage_id')) for x in sources].index(key) + 1}]")
-        lines.append(" ".join(part for part in (f"- {c.get('claim', '')}", _ids(c.get("evidence_ids")), *refs)
+        prefix = (f"**{c['feature']}** = {c.get('value')}, SHAP {c.get('shap'):+g} "
+                  f"({c.get('direction')}): " if "feature" in c and isinstance(c.get("shap"), (int, float)) else "")
+        lines.append(" ".join(part for part in (f"- {prefix}{c.get('claim', '')}", _ids(c.get("evidence_ids")), *refs)
                               if part))
     return lines + [""]
 
@@ -62,7 +64,7 @@ def render(question: str, response: dict, validation: dict, resources: dict) -> 
     sources: list[dict] = []
     lines += _prediction(a.get("model_prediction") or response.get("model_prediction"))
     lines += _claims("Observed behaviour", a.get("observed_behaviour"), sources)
-    lines += _claims("Model explanation (TreeSHAP)", a.get("model_explanation"), sources)
+    lines += _claims("Model explanation (TreeSHAP)", a.get("model_explanation") or response.get("model_explanation"), sources)
     lines += _claims("Scientific justification", a.get("scientific_justification"), sources)
     lines += _claims("Findings", response.get("findings"), sources)
     lines += _texts("Conflicting evidence", a.get("conflicting_evidence"))

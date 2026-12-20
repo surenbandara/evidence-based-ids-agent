@@ -83,3 +83,15 @@ def test_database_is_opened_read_only(flow_db):
     tool = FlowQuery(flow_db, query_seconds=2.0)
     with pytest.raises(Exception):
         tool.db.execute("DELETE FROM flows")
+
+
+@pytest.mark.parametrize("where, offset, matched", [("conn_state = 'REJ'", 2, 2), ("proto = 1", 1, 0),
+                                                     ("1 = 1", 50, 6)])
+def test_paging_past_the_last_match_is_refused(tool, where, offset, matched):
+    """A query with no further page must not look like a new search: the model paged an empty query 18 times."""
+    with pytest.raises(QueryError, match=f"only {matched} flows match this condition"):
+        tool.run(where, 1, offset)
+
+
+def test_an_empty_first_page_is_a_normal_result(tool):
+    assert tool.run("conn_state = 'NOPE'", 1, 0)["matched"] == 0

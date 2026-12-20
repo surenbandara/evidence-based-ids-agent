@@ -713,3 +713,51 @@ def test_no_text_limit_is_long_enough_to_crash_llama_cpp():
     for category in (None, *CATEGORY_NAMES):
         for schema in (action_schema(category), answer_only_schema(category)):
             assert max(_max_lengths(schema)) <= 200
+
+
+def test_a_query_that_matches_nothing_says_how_to_fix_the_condition(make_agent):
+    agent, model, _ = make_agent([query("conn_state = 5"), answer("None.")])
+    sent = agent.ask("Find rejected flows.").events[1].sent_to_model
+    body = payload(sent)
+    assert body["total_matching"] == 0 and body["next_offset"] is None
+    assert "quoted text codes" in body["hint"] and "conn_state = 'REJ'" in body["hint"]
+
+
+def test_the_prompt_gives_the_text_values_of_the_coded_columns():
+    """Without them the model wrote proto = 1 AND conn_state = 5 and matched nothing."""
+    from system.config import ROOT
+    prompt = (ROOT / "src" / "system" / "prompt.txt").read_text()
+    for value in ("'tcp'", "'udp'", "'icmp'", "'REJ'", "'S0'", "'SF'", "'RSTO'", "'ftp'", "'dns'", "'ssl'", "'-'",
+                  "'well_known'", "'registered'", "'dynamic'"):
+        assert value in prompt, value
+    assert "conn_state = 'REJ'" in prompt
+
+
+def test_event_id_arguments_must_look_like_event_ids_in_the_grammar():
+    """The model passed flow IDs (case-000002) as event IDs; the grammar now only allows EV-NNNN there."""
+    for category in (None, "flow_query", "full_investigation"):
+        alts = {a["properties"]["action"]["const"]: a["properties"]["args"]["properties"]
+                for a in action_schema(category)["oneOf"]}
+        for action, arg in [("inspect_traffic", "event_id"), ("run_detector", "event_id"),
+                            ("explain_prediction", "query_event_id"), ("explain_prediction", "detector_event_id"),
+                            ("read_scratchpad", "event_id")]:
+            assert alts[action][arg] == {"type": "string", "pattern": "^EV-[0-9]{4}$"}, (action, arg)
+
+
+def test_repeating_a_call_after_being_told_it_was_made_forces_an_answer(make_agent):
+    """The model repeated one tool_guide call 10 times despite the duplicate message."""
+    agent, model, _ = make_agent([guide("query_flows"), guide("query_flows"), guide("query_flows"),
+                                  answer("Stopped.")], max_model_calls=6)
+    turn = agent.ask("q")
+    assert [(e.name, e.status) for e in turn.events if e.kind == "tool"] == [
+        ("tool_guide", "ok"), ("tool_guide", "error"), ("tool_guide", "error")]
+    assert "You are repeating a call you already made: answer now" in turn.events[-2].sent_to_model
+    # answer only (with no knowledge retrieved, source_citations must stay empty)
+    assert model.calls[3]["schema"] == answer_only_schema("flow_query", allow_source_citations=False)
+    assert turn.limit == "repeat"
+
+
+def test_the_prompt_does_not_suggest_a_limit_of_one_for_every_query():
+    from system.config import ROOT
+    prompt = (ROOT / "src" / "system" / "prompt.txt").read_text()
+    assert '"limit":1,' not in prompt and "flow_ids" in prompt

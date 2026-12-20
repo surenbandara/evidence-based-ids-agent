@@ -6,9 +6,9 @@ order it chooses, and can read the full guide to any of them with tool_guide; th
 Every model call and tool call goes through the tracer, so each answer comes back with the events that produced it.
 Tool results go back to the model labelled with their event ID (e.g. "EV-0002 query_flows result: {...}").
 - query_flows: the matching flows are kept in the scratchpad under the event ID; the model gets only that ID and how
-  many flows match in the whole table (total_matching) and were saved, so its context does not grow with flow data.
+  many flows match in the whole table (total_matching) and were saved, plus their opaque IDs.
 - inspect_traffic: takes a query's event ID and sends that query's flows to the model with their meanings and benign
-  comparison. Nothing is kept.
+  comparison. Results are stored for later scratchpad reads.
 - run_detector: takes a query's event ID, runs the detector on those flows, sends all predictions to the model and
   keeps them in the scratchpad with the query they ran on.
 - explain_prediction: takes a query's event ID and the detector run made on it, and sends TreeSHAP explanations of
@@ -34,11 +34,12 @@ Limits (Limits: configs/system.json, or the chat's flags):
   if that call failed).
 """
 import json
+import re
 import time
 from dataclasses import asdict, dataclass
 from typing import Callable
 
-from system.categories import CATEGORIES, CATEGORY_NAMES, brief, case_in
+from system.categories import CATEGORIES, CATEGORY_NAMES, brief, case_in, cases_in
 from system.detector_tool import TOOL_NAME as DETECTOR
 from system.explain_tool import TOOL_NAME as EXPLAIN
 from system.guide_tool import GUIDED_TOOLS, TOOL_NAME as GUIDE
@@ -46,24 +47,27 @@ from system.inspect_tool import TOOL_NAME as INSPECT
 from system.jsonparse import ParseError, parse_json_object
 from system.knowledge_tool import TOOL_NAME as KNOWLEDGE
 from system.llm import ContextFull
-from system.query_tool import TOOL_NAME as QUERY
+from system.query_tool import TOOL_NAME as QUERY, QueryError
 from system.report import render
 from system.response import answer_schema, build_response
-from system.scratchpad import Scratchpad, ScratchpadError
+from system.scratchpad import Scratchpad, ScratchpadError, TOOL_NAME as READ
 from system.tools import Tools
 from system.trace import TraceEvent, Tracer, now_iso
 from system.validator import validate
 
-TOOLS = (QUERY, INSPECT, DETECTOR, EXPLAIN, KNOWLEDGE, GUIDE)
+TOOLS = (QUERY, INSPECT, DETECTOR, EXPLAIN, KNOWLEDGE, READ, GUIDE)
 ACTIONS = (*TOOLS, "answer")
 THOUGHT_MAX_CHARS = 150  # the grammar ends the thought here: output tokens are the slowest part of a call on a CPU
 _STRING = {"type": "string"}
+_EVENT = {"type": "string", "pattern": "^EV-[0-9]{4}$"}  # the model passed flow IDs (case-NNNNNN) as event IDs
 # Each tool's arguments, and which of them the grammar makes the model write.
 TOOL_ARGS: dict[str, tuple[dict, list[str]]] = {
-    QUERY: ({"where": _STRING, "limit": {"type": "integer"}}, ["where"]),
-    INSPECT: ({"event_id": _STRING}, ["event_id"]),
-    DETECTOR: ({"event_id": _STRING}, ["event_id"]),
-    EXPLAIN: ({"query_event_id": _STRING, "detector_event_id": _STRING}, ["query_event_id", "detector_event_id"]),
+    QUERY: ({"where": _STRING, "limit": {"type": "integer"}, "offset": {"type": "integer"}}, ["where"]),
+    READ: ({"event_id": _EVENT, "offset": {"type": "integer"}, "limit": {"type": "integer"},
+            "fields": {"type": "array", "items": _STRING}, "flow_id": _STRING}, []),
+    INSPECT: ({"event_id": _EVENT}, ["event_id"]),
+    DETECTOR: ({"event_id": _EVENT}, ["event_id"]),
+    EXPLAIN: ({"query_event_id": _EVENT, "detector_event_id": _EVENT}, ["query_event_id", "detector_event_id"]),
     KNOWLEDGE: ({"keywords": {"type": "array", "items": _STRING, "minItems": 1, "maxItems": 8}}, ["keywords"]),
     GUIDE: ({"tool": {"enum": list(GUIDED_TOOLS)}}, ["tool"]),
 }
@@ -83,29 +87,35 @@ def _tool_args(action: str) -> dict:
     return {"type": "object", "properties": props, "required": required, "additionalProperties": False}
 
 
-def action_schema(category: str | None) -> dict:
+def action_schema(category: str | None, *, allow_source_citations: bool = True) -> dict:
     """The grammar of the model's next reply: one alternative per action, each with its own arguments.
     Before the category is known (None), the reply also names it: a tool call for a category that uses tools, or
     an answer for unsupported_query. Once it is known, the answer is that category's structured answer."""
     if category is None:
         return {"oneOf": [*(_alternative(a, _tool_args(a), {"enum": _TOOL_CATEGORIES}) for a in TOOLS),
-                          answer_only_schema(None)]}
-    return {"oneOf": [*(_alternative(a, _tool_args(a)) for a in TOOLS), answer_only_schema(category)]}
+                          answer_only_schema(None, allow_source_citations=allow_source_citations)]}
+    return {"oneOf": [*(_alternative(a, _tool_args(a)) for a in TOOLS), answer_only_schema(category, allow_source_citations=allow_source_citations)]}
 
 
-def answer_only_schema(category: str | None) -> dict:
+def answer_only_schema(category: str | None, *, allow_source_citations: bool = True) -> dict:
     """When a limit is reached, the model may only answer."""
     if category is None:
         return _alternative("answer", answer_schema("unsupported_query"), {"const": "unsupported_query"})
-    return _alternative("answer", answer_schema(category))
+    return _alternative("answer", answer_schema(category, allow_source_citations=allow_source_citations))
 
 
 FORCED = {  # why the model's next call may only answer, as the model is told
     "calls": "This is your last model call: answer now from the evidence above, and say what is missing.",
     "time": "The time limit is reached: answer now from the evidence above, and say what is missing.",
     "context": "The context is nearly full: answer now from the evidence above, and say what is missing.",
+    "repeat": "You are repeating a call you already made: answer now from the evidence above, and say what is missing.",
 }
+_REPEATS = 2  # duplicate calls after which the model is taken to be stuck (it once repeated one call 10 times)
 _MARGIN = 16  # tokens the chat template adds around each message (an estimate)
+_CONTEXT_MARGIN = 96  # room for message wrappers, budget notices and template estimation error
+_FINAL_RESERVE = 1024  # ordinary structured answer headroom, not the configured maximum
+_ACTION_RESERVE = 256  # a short JSON tool action
+_MIXED_REPLY_CAP = 1536  # normal grammar permits either an action or a final answer
 
 
 @dataclass(frozen=True)
@@ -169,7 +179,7 @@ def _parse(content: str, name_category: bool) -> tuple[str, dict, str | None]:
 
 def _observation(ev: TraceEvent) -> str:
     """What the model is sent after a tool call, as compact JSON (a guide as its text), or the error.
-    A query sends only its event_id and counts: its flows go to the scratchpad, not into the model's context.
+    A query sends its event_id, counts and opaque flow IDs; feature values stay in the scratchpad.
     The detector sends all its predictions, with its own event_id and its query's (both needed by
     explain_prediction). The other tools send their whole result."""
     if ev.status != "ok":
@@ -177,9 +187,17 @@ def _observation(ev: TraceEvent) -> str:
     if ev.name == GUIDE:
         return f"{ev.event_id} {ev.name} result:\n{ev.result}"
     if ev.name == QUERY:
-        payload = {"event_id": ev.event_id, "total_matching": ev.result["matched"], "saved": len(ev.result["flows"])}
+        payload = {"event_id": ev.event_id, "total_matching": ev.result["matched"], "saved": len(ev.result["flows"]),
+                   "flow_ids": [f["flow_id"] for f in ev.result["flows"]],
+                   "offset": ev.result.get("offset", 0), "next_offset": ev.result.get("next_offset")}
+        if ev.result["matched"] == 0:  # the model wrote proto = 1 AND conn_state = 5, then paged the empty result
+            payload["hint"] = ("No flow matches. Coded columns hold quoted text codes, e.g. conn_state = 'REJ', "
+                               "proto = 'tcp'; check the condition's values. Paging cannot find more.")
     elif ev.name == DETECTOR:
         payload = {"event_id": ev.event_id, "query_event_id": ev.arguments["event_id"], "predictions": ev.result}
+    elif ev.name == EXPLAIN:
+        # Full grouped attributions remain in the trace and scratchpad; ordinary observations stay compact.
+        payload = [{k: v for k, v in row.items() if k != "all_features"} for row in ev.result]
     else:
         payload = ev.result
     return f"{ev.event_id} {ev.name} result:\n{json.dumps(payload, separators=(',', ':'))}"
@@ -199,13 +217,25 @@ class Agent:
     def _arguments(self, action: str, args: dict) -> dict:
         """The call as it is run and traced (a query without a limit gets the default one)."""
         if action == QUERY:
-            return {"where": args.get("where"), "limit": args.get("limit", self.default_limit)}
+            return {"where": args.get("where"), "limit": args.get("limit", self.default_limit), "offset": args.get("offset", 0)}
+        if action == READ:
+            return {"event_id": args.get("event_id"), "offset": args.get("offset", 0),
+                    "limit": args.get("limit", 3), "fields": args.get("fields"), "flow_id": args.get("flow_id")}
         return {name: args.get(name) for name in TOOL_ARGS[action][0]}
+
+    def _query(self, where, limit, offset=0) -> dict:
+        """Reject guessed or placeholder flow IDs before touching the database."""
+        if isinstance(where, str):
+            for token in re.findall(r"\bcase-[A-Za-z0-9_]+", where, re.IGNORECASE):
+                if not re.fullmatch(r"case-[0-9]{6}", token, re.IGNORECASE) or token.lower() not in self._known_ids:
+                    raise QueryError("Unverified flow ID. Query observed fields first and use only a flow ID "
+                                     "provided in the request or returned by a successful query.")
+        return self.tools.flows.run(where, limit, offset)
 
     def _run_tool(self, action: str, call: dict) -> TraceEvent:
         send = lambda ev: self._send(_observation(ev), ev)  # noqa: E731
         if action == QUERY:
-            ev = self.tracer.timed_call("tool", QUERY, call, lambda: self.tools.flows.run(call["where"], call["limit"]),
+            ev = self.tracer.timed_call("tool", QUERY, call, lambda: self._query(call["where"], call["limit"], call["offset"]),
                                         summarize=_query_summary, to_model=send)
             if ev.status == "ok":
                 self.scratchpad.put(ev.event_id, QUERY, ev.result["flows"])
@@ -218,25 +248,36 @@ class Agent:
             if ev.status == "ok":
                 self.scratchpad.put(ev.event_id, DETECTOR, ev.result, source=source)
             return ev
+        if action == READ:
+            return self.tracer.timed_call("tool", READ, call, lambda: self.scratchpad.read(**call), to_model=send)
         if action == INSPECT:
             source = call["event_id"]
-            return self.tracer.timed_call("tool", INSPECT, call,
+            ev = self.tracer.timed_call("tool", INSPECT, call,
                                           lambda: self.tools.inspector.inspect(self.scratchpad.flows(source)),
                                           summarize=lambda r: {"source": source, "flows": len(r)}, to_model=send)
+            if ev.status == "ok":
+                self.scratchpad.put(ev.event_id, INSPECT, ev.result, source=source)
+            return ev
         if action == EXPLAIN:
-            return self.tracer.timed_call(
+            ev = self.tracer.timed_call(
                 "tool", EXPLAIN, call, lambda: self._explain(**call),
                 summarize=lambda r: {"query": call["query_event_id"], "detector": call["detector_event_id"],
                                      "flows": len(r)},
                 to_model=send)
+            if ev.status == "ok":
+                self.scratchpad.put(ev.event_id, EXPLAIN, ev.result, source=call["query_event_id"])
+            return ev
         if action == GUIDE:
             return self.tracer.timed_call("tool", GUIDE, call, lambda: self.tools.guides.read(call["tool"]),
                                           summarize=lambda r: {"tool": call["tool"]}, to_model=send)
         keywords = call["keywords"]
-        return self.tracer.timed_call("tool", KNOWLEDGE, call, lambda: self.tools.knowledge.search(keywords),
+        ev = self.tracer.timed_call("tool", KNOWLEDGE, call, lambda: self.tools.knowledge.search(keywords),
                                       summarize=lambda r: {"keywords": keywords,
                                                            "passages": [p["passage_id"] for p in r]},
                                       to_model=send)
+        if ev.status == "ok":
+            self.scratchpad.put(ev.event_id, KNOWLEDGE, ev.result)
+        return ev
 
     def _call_tool(self, action: str, args: dict) -> TraceEvent:
         """Run the call, unless the model already made it in this question."""
@@ -247,6 +288,8 @@ class Agent:
             ev = self._run_tool(action, call)
             self._done[key] = ev
             return ev
+        self._repeats += 1
+        self._stuck = self._repeats >= _REPEATS
         if earlier.status != "ok":
             error = (f"you already made this call as {earlier.event_id} and it failed ({earlier.error}); "
                      "change the call or answer")
@@ -273,20 +316,42 @@ class Agent:
         reply is replaced by its size. Decides whether the next call may only answer."""
         lim = self.limits
         size = self.model.count_tokens(text)
-        room = lim.n_ctx - self._used - _MARGIN
-        if ev is not None and ev.status == "ok" and size + lim.max_tokens > room:
+        # Include a pending category brief before deciding whether an observation fits.
+        pending_brief = (brief(self._category, self._case, self.tools.flows) if self._brief_due else "")
+        brief_size = self.model.count_tokens(pending_brief) if pending_brief else 0
+        room = lim.n_ctx - self._used - _CONTEXT_MARGIN - brief_size
+        if ev is not None and ev.status == "ok" and size + min(lim.max_tokens, _FINAL_RESERVE) > room:
             self._withheld.add(ev.event_id)
             text = (f"{ev.event_id} {ev.name} result is too large to show: about {size} tokens, and {room} tokens of "
-                    "context are left. Make a smaller call: fewer flows (a lower limit or a narrower condition).")
+                    "context are left. Read the saved result with read_scratchpad using its event ID and a smaller page, "
+                    "or make a smaller query.")
+        if ev is not None and ev.status == "ok" and ev.name == QUERY and ev.event_id not in self._withheld:
+            returned = [f["flow_id"] for f in ev.result["flows"]]
+            # A single ID must be explicitly selected after discovery; a limited sample is not a target.
+            where = ev.arguments.get("where", "")
+            match = re.fullmatch(r"""\s*flow_id\s*=\s*(['"])(case-[0-9]{6})\1\s*""", where, re.IGNORECASE)
+            if (self._case is None and self._category and CATEGORIES[self._category].needs_case
+                    and match and match.group(2).lower() in self._known_ids
+                    and ev.result["matched"] == 1 and returned == [match.group(2).lower()]):
+                self._case = returned[0]
+                text += f"\nSelected target flow: {self._case}. Use this query's event for its final assessment."
+            self._known_ids.update(returned)
+        if ev is not None and ev.status == "ok" and ev.name == READ and ev.event_id not in self._withheld:
+            result = ev.result
+            if result.get("source_tool") == QUERY:
+                self._known_ids.update(r["flow_id"] for r in result.get("rows", []) if "flow_id" in r)
+            if ev.arguments.get("fields") is None and result.get("source_event_id"):
+                self._read_rows.setdefault(result["source_event_id"], set()).update(
+                    r.get("flow_id") or r.get("passage_id") for r in result.get("rows", []))
         if self._brief_due:  # the category was named in the reply before: its brief comes with this result
-            text = f"{text}\n\n{brief(self._category, self._case, self.tools.flows)}"
+            text = f"{text}\n\n{pending_brief}"
             self._brief_due = False
         size = self.model.count_tokens(text)
         self._used += size + _MARGIN
         left = lim.max_model_calls - self._calls
         budget = f"Budget: {left} of {lim.max_model_calls} model calls left; context {self._used} of {lim.n_ctx} tokens used."
         self._used += self.model.count_tokens(budget)
-        self._force = self._limit_reached(left)
+        self._force = self._limit_reached(left) or ("repeat" if self._stuck and left > 0 else None)
         return f"{text}\n{budget}" + (f"\n{FORCED[self._force]}" if self._force else "")
 
     def _limit_reached(self, calls_left: int) -> str | None:
@@ -297,33 +362,87 @@ class Agent:
             return "calls"
         if self.clock() - self._start >= lim.max_seconds:
             return "time"
-        if lim.n_ctx - self._used < 2 * lim.max_tokens:
+        reserve = min(lim.max_tokens, _FINAL_RESERVE) + min(lim.max_tokens, _ACTION_RESERVE)
+        if lim.n_ctx - self._used < reserve + _CONTEXT_MARGIN:
             return "context"
         return None
 
     def _missing_tools(self) -> list[str]:
         """The category's required tools that have not succeeded yet in this investigation."""
-        done = {e.name for e in self.tracer.turn_events() if e.kind == "tool" and e.status == "ok"}
+        done = set()
+        needs_target = self._category and CATEGORIES[self._category].needs_case
+        for e in self.tracer.turn_events():
+            if e.kind != "tool" or e.status != "ok":
+                continue
+            if needs_target and e.name in (QUERY, INSPECT, DETECTOR, EXPLAIN):
+                rows = e.result.get("flows", []) if e.name == QUERY else e.result
+                if self._case is None or not any(r.get("flow_id") == self._case for r in rows):
+                    continue
+            if e.event_id in self._withheld:
+                retrieved = self._read_rows.get(e.event_id, set())
+                if e.name == KNOWLEDGE:
+                    if not retrieved:
+                        continue
+                elif e.name in (QUERY, INSPECT, DETECTOR, EXPLAIN) and self._case not in retrieved:
+                    continue
+            if e.name == KNOWLEDGE and not e.result:
+                continue
+            done.add(e.name)
         return [t for t in CATEGORIES[self._category].required_tools if t not in done] if self._category else []
 
     def _guard(self, args: dict, forced: str | None) -> None:
-        """A full investigation may not decide benign or attack while a required tool has not succeeded: the answer
-        is turned back once, while the model can still call tools."""
-        if self._category != "full_investigation" or forced or self._guarded:
-            return
-        if (args.get("assessment") or {}).get("decision") not in ("benign", "attack"):
+        """Give the model a chance to correct an ungrounded answer before accepting it."""
+        if self._category not in ("full_investigation", "prediction_explanation", "evidence_summary"):
             return
         missing = self._missing_tools()
-        if missing:
-            self._guarded = True
-            them = "it" if len(missing) == 1 else "them"
-            raise _Rejected(f"missing evidence: {', '.join(missing)}; call {them}, or answer insufficient_evidence.")
+        a = args.get("assessment") or {}
+        definitive = a.get("decision") in ("benign", "attack")
+        if definitive and (missing or self._case is None):
+            raise _Rejected("A definitive investigation needs a real selected flow and all required evidence. "
+                            f"Missing tools: {', '.join(missing) or 'none'}. Gather evidence or use insufficient_evidence.")
+        status = "incomplete" if missing or self._case is None else "completed"
+        events = [asdict(e) for e in self.tracer.turn_events()]
+        response = build_response(self.tracer.investigation_id, self._case, self._category, status, args, events)
+        result = validate(response, events)
+        errors = result["structural_validation"]["errors"] + result["schema_validation"]["errors"]
+        if not result["evidence_validation"]["passed"]:
+            errors.append("unresolved evidence references or uncited claims")
+        if not result["source_validation"]["passed"]:
+            errors.append("unresolved knowledge citations")
+        if errors:
+            raise _Rejected("Correct the evidence/answer before concluding: " + "; ".join(errors[:4]))
+
+    def _insufficient_body(self, reason: str) -> dict:
+        """Safe deterministic fallback when a forced response cannot be validated."""
+        missing = self._missing_tools()
+        body = {"limitations": ["The model could not produce a validated answer within the remaining budget."],
+                "answer": "Insufficient verified evidence to answer the investigation."}
+        if self._category == "unsupported_query":
+            return body
+        body["missing_evidence"] = (["Missing required evidence: " + ", ".join(missing)] if missing else []) + [
+            "A validated final answer is unavailable."]
+        if self._category == "full_investigation":
+            body["assessment"] = {"model_prediction": None, "observed_behaviour": [],
+                "model_explanation": [], "scientific_justification": [], "conflicting_evidence": [],
+                "alternative_explanations": [], "decision": "insufficient_evidence",
+                "suspected_class": None, "severity": "none", "uncertainty": "Not established",
+                "recommended_response": "Collect the missing evidence before concluding."}
+        else:
+            body["findings"] = []
+            if self._category in ("prediction_explanation", "evidence_summary"):
+                body["model_prediction"] = None
+                body["model_explanation"] = []
+        return body
 
     def ask(self, question: str, category: str | None = None, case_id: str | None = None) -> Turn:
         """One investigation. category and case_id are what the caller fixes (--category, --case); otherwise the model
         names the category in its first reply and the case is read from the question."""
         if category is not None and category not in CATEGORIES:
             raise ValueError(f"unknown category {category!r}; use one of {', '.join(CATEGORY_NAMES)}")
+        if case_id is not None:
+            if not re.fullmatch(r"case-[0-9]{6}", case_id, re.IGNORECASE):
+                raise ValueError("--case must be an actual six-digit flow ID, not a placeholder.")
+            case_id = case_id.lower()
         self.tracer.start_turn(question, request={"category": category, "case_id": case_id})
         try:
             turn, body, reason = self._ask(question, category, case_id or case_in(question))
@@ -344,6 +463,14 @@ class Agent:
         turn.response = build_response(turn.investigation_id, turn.case_id, turn.category, turn.status, body, events,
                                        reason)
         turn.validation = validate(turn.response, events)
+        if turn.status == "completed" and not turn.validation["complete"]:
+            # Keep the original claims and validation errors for audit, but do not report an unverified answer as complete.
+            turn.status = "incomplete"
+            turn.response["status"] = "incomplete"
+            turn.validation["status"] = "incomplete"
+        if turn.status != "failed" and not turn.validation["structurally_valid"]:
+            turn.answer = "Evidence validation failed; the generated answer is an unverified draft. " + turn.answer
+            turn.response["answer"] = turn.answer
         self.tracer.record_step("validate", started, (time.perf_counter() - began) * 1000)
         model = [e for e in turn.events if e.kind == "model"]
         turn.resources = {
@@ -387,26 +514,54 @@ class Agent:
         self.tracer.record_step("prepare", started, ms, system_prompt=state)
         self._start, self._calls, self._force, self._done, self._withheld = self.clock(), 0, None, {}, set()
         self._category, self._case, self._brief_due, self._guarded = category, case_id, False, False
+        self._read_rows = {}
+        self._repeats, self._stuck = 0, False
+        self._known_ids = cases_in(question)
+        if case_id is not None:
+            self._known_ids.add(case_id)
+        target = (f"Explicit target flow: {case_id}." if case_id else
+                  "No flow ID was supplied. Discover flows if the question needs them; never guess an ID.")
+        question_context = f"{question}\n\n{target}"
         budget = f"Budget: {lim.max_model_calls} model calls; context {lim.n_ctx} tokens."
         if category is not None:  # fixed by the caller: the brief comes with the question
-            first = f"{question}\n\n{brief(category, case_id, self.tools.flows)}\n\n{budget}"
+            first = f"{question_context}\n\n{brief(category, case_id, self.tools.flows)}\n\n{budget}"
         else:
-            first = f"{question}\n\n{budget}"
+            first = f"{question_context}\n\n{budget}"
         messages = [{"role": "system", "content": self.system_prompt}, {"role": "user", "content": first}]
         self._used = self.model.count_tokens(self.system_prompt) + self.model.count_tokens(first) + 2 * _MARGIN
-        body, limit = None, None
+        body, limit, fallback = None, None, False
         stopped = f"the turn stopped after {lim.max_model_calls} model calls."
         while self._calls < lim.max_model_calls:
             self._calls += 1
             forced = self._force
             started = now_iso()
-            schema = answer_only_schema(self._category) if forced else action_schema(self._category)
+            # Only nonempty, successful retrievals in this turn can supply knowledge citations.
+            # If an observation was withheld, require an actual scratchpad read of its passages.
+            allow_source_citations = any(
+                e.kind == "tool" and e.name == KNOWLEDGE and e.status == "ok" and e.result
+                and (e.event_id not in self._withheld or self._read_rows.get(e.event_id))
+                for e in self.tracer.turn_events()
+            )
+            schema_builder = answer_only_schema if forced else action_schema
+            schema = schema_builder(self._category, allow_source_citations=allow_source_citations)
+            # max_tokens is a ceiling, not a reservation for every tool action.
+            reply_room = lim.n_ctx - self._used - _CONTEXT_MARGIN
+            if reply_room <= 0:
+                stopped, limit = "no context space remains for a reply.", "context"
+                if self._category is not None:
+                    body, fallback = self._insufficient_body(stopped), True
+                break
+            reply_cap = min(lim.max_tokens, reply_room)
+            if not forced:
+                reply_cap = min(reply_cap, _MIXED_REPLY_CAP)
             try:
-                c = self.model.complete(messages, max_tokens=lim.max_tokens, schema=schema)
+                c = self.model.complete(messages, max_tokens=reply_cap, schema=schema)
             except ContextFull as exc:
                 self.tracer.record("model", "action", "error", 0.0, error=f"context window full: {exc}",
                                    started_at=started)
                 stopped, limit = "the question no longer fits in the model's context window.", "context"
+                if self._category is not None:
+                    body, fallback = self._insufficient_body(stopped), True
                 break
             limit = forced or limit
             self._used = c.prompt_tokens + c.completion_tokens + _MARGIN
@@ -421,6 +576,11 @@ class Agent:
                 if action == "answer":
                     self._guard(args, forced)
             except _Rejected as exc:
+                if forced and self._category is not None:
+                    self.tracer.record("model", "action", "rejected", c.seconds * 1000, tokens=tokens,
+                                       error=str(exc), result=c.content, started_at=started)
+                    body, fallback = self._insufficient_body(str(exc)), True
+                    break
                 retry = f"{exc} Reply with one JSON action: {', '.join(ACTIONS)}."
                 ev = self.tracer.record("model", "action", "rejected", c.seconds * 1000, tokens=tokens,
                                         error=str(exc), result=c.content, started_at=started,
@@ -437,8 +597,10 @@ class Agent:
             ev = self._call_tool(action, args)
             messages.append({"role": "user", "content": ev.sent_to_model})
         about = dict(events=self.tracer.turn_events(), limit=limit, prepared=prepared,
-                     investigation_id=self.tracer.investigation_id, category=self._category, case_id=case_id)
+                     investigation_id=self.tracer.investigation_id, category=self._category, case_id=self._case)
         if body is None:
             return Turn(question, f"No answer: {stopped}", "failed", **about), None, stopped
-        status = "incomplete" if self._missing_tools() else "completed"
+        unresolved_target = (self._category in CATEGORIES and CATEGORIES[self._category].needs_case
+                             and self._case is None)
+        status = "incomplete" if fallback or self._missing_tools() or unresolved_target else "completed"
         return Turn(question, body["answer"].strip(), status, **about), body, None

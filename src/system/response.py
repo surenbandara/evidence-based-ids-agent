@@ -13,6 +13,7 @@ import copy
 
 from system.categories import CATEGORIES
 from detector.config import CLASSES
+from system.flowdb import COLUMNS
 
 ATTACK_CLASSES = tuple(c for c in CLASSES if c != "benign")
 # At most 200 characters per text: llama.cpp crashes on longer length limits (see the agent tests). The answer
@@ -52,12 +53,24 @@ _PREDICTION = _object({"predicted_class": {"enum": list(CLASSES)}, "score": {"ty
                        "evidence_ids": _EVIDENCE})
 
 
+def _shap_claims() -> dict:
+    """Separate the checkable numeric facts from the model's interpretation."""
+    return {"type": "array", "maxItems": 3, "items": _object({
+        "feature": {"enum": [c for c in COLUMNS if c != "flow_id"]},
+        "value": {"anyOf": [{"type": "number"}, {"type": "string"}, {"type": "null"}]},
+        "shap": {"type": "number"},
+        "direction": {"enum": ["towards", "away", "neutral"]},
+        "claim": {"type": "string", "minLength": 1, "maxLength": CLAIM_CHARS},
+        "evidence_ids": _EVIDENCE,
+    })}
+
+
 def _assessment(enriched: bool) -> dict:
     """In the order the model writes it: the evidence first, the decision after."""
     return _object({
         "model_prediction": {"anyOf": [_PREDICTION, {"type": "null"}]},
         "observed_behaviour": _claims(False, enriched),
-        "model_explanation": _claims(False, enriched),
+        "model_explanation": _shap_claims(),
         "scientific_justification": _claims(True, enriched, 3),
         "conflicting_evidence": _TEXTS,
         "alternative_explanations": _TEXTS,
@@ -76,6 +89,7 @@ def _body(category: str, enriched: bool) -> dict:
     elif category != "unsupported_query":
         if category in ("prediction_explanation", "evidence_summary"):
             props["model_prediction"] = {"anyOf": [_PREDICTION, {"type": "null"}]}
+            props["model_explanation"] = _shap_claims()
         props["findings"] = _claims(True, enriched, 5)
     props["limitations"] = _TEXTS
     if category != "unsupported_query":
@@ -84,10 +98,24 @@ def _body(category: str, enriched: bool) -> dict:
     return _object(props)
 
 
-def answer_schema(category: str) -> dict:
-    """The args of the model's answer for this category; the grammar of its final reply."""
+def answer_schema(category: str, *, allow_source_citations: bool = True) -> dict:
+    """The final reply grammar. Without retrieved passages, citations must be empty."""
     CATEGORIES[category]  # an unknown category fails here
-    return _body(category, enriched=False)
+    schema = _body(category, enriched=False)
+    if not allow_source_citations:
+        def restrict(node):
+            if isinstance(node, dict):
+                props = node.get("properties", {})
+                if "source_citations" in props:
+                    # Keep the required field; constrain its exact value, even in nested claims.
+                    props["source_citations"] = {"const": []}
+                for child in node.values():
+                    restrict(child)
+            elif isinstance(node, list):
+                for child in node:
+                    restrict(child)
+        restrict(schema)
+    return schema
 
 
 def enriched_schema(category: str) -> dict:
@@ -102,6 +130,7 @@ def enriched_schema(category: str) -> dict:
              "missing_evidence": body["properties"].get("missing_evidence", _TEXTS)}
     if "model_prediction" in body["properties"]:
         props["model_prediction"] = body["properties"]["model_prediction"]
+        props["model_explanation"] = body["properties"]["model_explanation"]
     if category == "full_investigation":
         props["assessment"] = {"anyOf": [props["assessment"], {"type": "null"}]}
     return _object(props)
@@ -158,6 +187,7 @@ def build_response(investigation_id: str, case_id: str | None, category: str, st
     out["findings"] = _with_sources(body.get("findings"), passages)
     if "model_prediction" in body:
         out["model_prediction"] = body["model_prediction"]
+        out["model_explanation"] = body.get("model_explanation", [])
     out["limitations"] = body.get("limitations", [])
     out["missing_evidence"] = body.get("missing_evidence", [])
     return out

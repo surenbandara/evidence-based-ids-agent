@@ -40,6 +40,7 @@ def _flows(event: dict) -> set[str]:
 def _claims(response: dict) -> list[tuple[str, dict]]:
     """Every claim of the response with where it is."""
     out = [(f"findings[{i}]", c) for i, c in enumerate(response.get("findings") or [])]
+    out += [(f"model_explanation[{i}]", c) for i, c in enumerate(response.get("model_explanation") or [])]
     a = response.get("assessment") or {}
     for section in ("observed_behaviour", "model_explanation", "scientific_justification"):
         out += [(f"assessment.{section}[{i}]", c) for i, c in enumerate(a.get(section) or [])]
@@ -84,8 +85,8 @@ def _resolve(evidence_id, events: dict[str, dict], inv: str) -> str | None:
         return "not in this investigation"
     if e["kind"] != "tool":
         return "a model reply, not evidence"
-    if e["name"] == "tool_guide":
-        return "a tool_guide text, not evidence"
+    if e["name"] not in EVIDENCE_TOOLS:
+        return "not an original evidence-producing tool; cite its source event"
     if e["status"] != "ok":
         return "a failed call"
     return None
@@ -99,10 +100,15 @@ def validate(response: dict, events: list[dict]) -> dict:
     failed = response.get("status") == "failed"
 
     required = list(CATEGORIES[category].required_tools) if category in CATEGORIES else []
-    completed = list(dict.fromkeys(e["name"] for e in ok_tools))
+    needs_case = category in CATEGORIES and CATEGORIES[category].needs_case
+    target = response.get("case_id")
+    scoped = [e for e in ok_tools if (e["name"] != "retrieve_knowledge" or e["result"])
+              and (not needs_case or e["name"] == "retrieve_knowledge"
+                   or (target is not None and target in _flows(e)))]
+    completed = list(dict.fromkeys(e["name"] for e in scoped))
     missing = [t for t in required if t not in completed]
     tools = {"required_tools": required, "completed_tools": completed, "missing_tools": missing,
-             "passed": not missing and not failed}
+             "passed": not missing and not failed and (not needs_case or target is not None)}
 
     references = [(f"{at}.evidence_ids", i) for at, c in _claims(response) for i in c.get("evidence_ids") or []]
     references += [(f"{at}.evidence_ids", i) for at, p in _predictions(response) for i in p.get("evidence_ids") or []]
@@ -152,15 +158,77 @@ def validate(response: dict, events: list[dict]) -> dict:
                                "note": "these checks show the answer is built from real evidence of this "
                                        "investigation, not that its claims are true; claims are reviewed by hand"},
             "structurally_valid": schema["passed"] and evidence["passed"] and sources["passed"] and structure["passed"],
-            "complete": tools["passed"]}
+            "complete": tools["passed"] and response.get("status") == "completed" and schema["passed"]
+                        and evidence["passed"] and sources["passed"] and structure["passed"]}
 
 
 def _cited(claim: dict, by_id: dict, inv: str) -> list[dict]:
     return [by_id[i] for i in claim.get("evidence_ids") or [] if not _resolve(i, by_id, inv)]
 
 
-def _structure(response: dict, by_id: dict, inv: str, missing: list[str]) -> list[str]:
+def shap_errors(response: dict, by_id: dict, inv: str) -> list[str]:
+    """Match each selected SHAP feature against the cited explanation for the selected flow."""
+    category = response.get("query_category")
+    if category not in ("full_investigation", "prediction_explanation", "evidence_summary"):
+        return []
+    a = response.get("assessment") or response
+    target = response.get("case_id")
+    claims = a.get("model_explanation") or []
+    pred = a.get("model_prediction")
+    definitive = (a.get("decision") in ("attack", "benign") if category == "full_investigation"
+                  else response.get("status") == "completed")
     errors = []
+    if definitive and not isinstance(pred, dict):
+        errors.append("a complete prediction requires model_prediction")
+    if definitive and not claims:
+        errors.append("model_explanation requires actual signed TreeSHAP contributions")
+    valid_features = set()
+    selected_rows = []
+    for i, c in enumerate(claims):
+        at = f"model_explanation[{i}]"
+        runs = [e for e in _cited(c, by_id, inv) if e["name"] == "explain_prediction"]
+        rows = [r for e in runs for r in e["result"] if target is not None and r.get("flow_id") == target]
+        match = next(((r, f) for r in rows for f in r.get("all_features", r.get("features", []))
+                      if f.get("feature") == c.get("feature")), None)
+        if match is None:
+            errors.append(f"{at}: feature not found in cited TreeSHAP for target")
+            continue
+        row, f = match
+        signed = f["shap"]
+        direction = "towards" if signed > 0 else "away" if signed < 0 else "neutral"
+        actual = c.get("shap")
+        if type(actual) not in (int, float) or abs(actual - signed) > 0.00005:
+            errors.append(f"{at}: SHAP value does not match cited result")
+        if c.get("value") != f.get("value"):
+            errors.append(f"{at}: observed value does not match cited result")
+        if c.get("direction") != direction:
+            errors.append(f"{at}: SHAP direction does not match sign")
+        if category in ("full_investigation", "evidence_summary"):
+            inspections = [r for e in _cited(c, by_id, inv) if e["name"] == "inspect_traffic"
+                           for r in e["result"] if r.get("flow_id") == target]
+            if not any(f["feature"] in r and r[f["feature"]] == f.get("value") for r in inspections):
+                errors.append(f"{at}: cite inspection confirming the same observed feature value")
+        if isinstance(pred, dict) and (row.get("class") != pred.get("predicted_class")
+                                       or abs(row.get("score", 0) - (pred.get("score") or 0)) > 0.005):
+            errors.append(f"{at}: TreeSHAP explains a different prediction")
+        if c.get("feature") in valid_features:
+            errors.append(f"{at}: duplicate feature")
+        valid_features.add(c.get("feature"))
+        selected_rows.append(row)
+    if definitive and selected_rows:
+        features = selected_rows[0].get("features", [])
+        if features:
+            strongest = max(features, key=lambda f: abs(f["shap"]))
+            if strongest["feature"] not in valid_features:
+                errors.append("model_explanation omits strongest absolute SHAP feature")
+            opposite = [f for f in features if f["shap"] * strongest["shap"] < 0]
+            if opposite and max(opposite, key=lambda f: abs(f["shap"]))["feature"] not in valid_features:
+                errors.append("model_explanation omits strongest available opposite-sign contribution")
+    return errors
+
+
+def _structure(response: dict, by_id: dict, inv: str, missing: list[str]) -> list[str]:
+    errors = shap_errors(response, by_id, inv)
     case = response.get("case_id")
     for at, p in _predictions(response):
         runs = [e for e in _cited(p, by_id, inv) if e["name"] == "run_detector"]
@@ -189,6 +257,12 @@ def _structure(response: dict, by_id: dict, inv: str, missing: list[str]) -> lis
             errors.append("an attack decision with severity none")
         if decision == "benign" and severity in ("medium", "high"):
             errors.append(f"a benign decision with severity {severity}")
+        if decision in ("benign", "attack") and case is None:
+            errors.append("definitive decision without a selected flow")
+        if decision in ("benign", "attack"):
+            for section in ("observed_behaviour", "scientific_justification"):
+                if not a.get(section):
+                    errors.append(f"definitive decision requires {section}")
         if decision in ("benign", "attack") and missing:
             errors.append(f"decision {decision} without {', '.join(missing)}")
         for section, tool in (("observed_behaviour", "inspect_traffic"), ("model_explanation", "explain_prediction")):

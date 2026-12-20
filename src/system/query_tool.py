@@ -39,7 +39,7 @@ class FlowQuery:
 
     def _ids(self, where) -> list[str]:
         if not isinstance(where, str) or not where.strip():
-            raise QueryError("where must be a non-empty SQL condition, e.g. flow_id = 'case-001773'")
+            raise QueryError("where must be a non-empty SQL condition, e.g. 1 = 1")
         if len(where) > MAX_WHERE_CHARS:
             raise QueryError(f"where is longer than {MAX_WHERE_CHARS} characters")
         if ";" in where:
@@ -61,15 +61,22 @@ class FlowQuery:
         """Every matching flow ID (for checks and tests; the model gets run())."""
         return self._ids(where)
 
-    def run(self, where, limit=5) -> dict:
+    def run(self, where, limit=5, offset=0) -> dict:
         if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= MAX_LIMIT:
             raise QueryError(f"limit must be a whole number from 1 to {MAX_LIMIT}")
+        if type(offset) is not int or offset < 0:
+            raise QueryError("offset must be a nonnegative integer")
         ids = self._ids(where)
-        shown = ids[:limit]
+        if offset > 0 and offset >= len(ids):  # no page there: paging on would only repeat the same search
+            raise QueryError(f"offset {offset} is past the end: only {len(ids)} flows match this condition, so there "
+                             "is no page there. Use next_offset from the last result; null means no more pages. "
+                             "Change the condition or answer.")
+        shown = ids[offset:offset + limit]
         rows = {}
         if shown:
             marks = ", ".join("?" * len(shown))
             rows = {r["flow_id"]: dict(r) for r in self.db.execute(f"SELECT * FROM flows WHERE flow_id IN ({marks})",
                                                                      shown)}
-        return {"where": where, "matched": len(ids), "returned": len(shown),
+        return {"where": where, "matched": len(ids), "returned": len(shown), "offset": offset,
+                "next_offset": offset + len(shown) if offset + len(shown) < len(ids) else None,
                 "flows": [{c: rows[i][c] for c in COLUMNS} for i in shown]}

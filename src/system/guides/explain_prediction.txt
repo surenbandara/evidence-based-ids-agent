@@ -8,4 +8,6 @@ How to read it:
 - feature is a column of the flows table and value is this flow's value in it (history covers the history letters).
 - Example: {"feature": "conn_state", "value": "REJ", "shap": 0.11} means the connection was rejected, and that raised the flow's score for its class by 0.11.
 - TreeSHAP explains how the detector reached its verdict, not whether the verdict is right. A column with a large positive shap whose value inspect_traffic shows is unusual for benign traffic is strong evidence for the verdict; a negative shap is evidence against it.
-When you explain a verdict, name the strongest features with their values and say whether each pushed towards or away from the class.
+Output model_explanation entries with feature, value, shap, direction, claim and evidence_ids. Copy exact signed contributions; include the strongest absolute and strongest available opposite-sign contribution. Explain their meaning using the actual traffic and benign comparison, cite original explanation and inspection events, and do not infer attack causation from attribution. Use read_scratchpad with the explanation event to review its stored rows without rerunning TreeSHAP.
+
+The ordinary observation shows the top five and rest. The original explanation also stores all_features (all grouped contributions, strongest first); read it with read_scratchpad and fields ["all_features"] to inspect the entire attribution. Do not add rest to the sum of all_features. Full investigations and evidence summaries must cite inspection confirming each explained feature value.
