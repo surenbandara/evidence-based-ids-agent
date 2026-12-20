@@ -24,7 +24,7 @@ attacks, SYN flood (MITRE ATT&CK T1499.001), TCP port scan (T1046) and FTP passw
 and a central unit (O-CU), with RAN intelligent controllers beside them. In the NetsLab testbed, user devices,
 one of them malicious, connect through these units to the 5G core. The core's user plane carries all their traffic,
 benign or malicious, to an O-Cloud edge server that hosts the attacked services (web, SSH, FTP and open ports).
-Packets were captured with Wireshark at the O-CU, and the higher-layer flow records we use (1,723,817 flows, about 90%
+Packets were captured with Wireshark at the O-CU, and the higher-layer flow records I use (1,723,817 flows, about 90%
 of them attacks) were derived from them with Zeek (Abed Zadeh et al., 2025).
 
 **Attack mechanisms.**
@@ -48,7 +48,7 @@ of them attacks) were derived from them with Zeek (Abed Zadeh et al., 2025).
 
 **Agent tool use.**
 - ReAct interleaves reasoning and actions, so that observations from tools ground the next step and reduce
-  hallucinated facts (Yao et al., 2023). Our agent follows that loop.
+  hallucinated facts (Yao et al., 2023). My agent follows that loop.
 
 **Criteria for judging justifications.**
 - Jacovi and Goldberg (2020) separate two criteria:
@@ -56,7 +56,7 @@ of them attacks) were derived from them with Zeek (Abed Zadeh et al., 2025).
   - **faithfulness:** how accurately it reflects the actual reasoning process.
 - They ask that faithfulness be evaluated without human judgement of the explanation and without gold labels, and be
   graded rather than binary.
-- We therefore judge justifications on three separate axes:
+- I therefore judge justifications on three separate axes:
   1. **Traceability:** every cited ID resolves to a real result (the validator).
   2. **Faithfulness:** automatic, graded measures computed from the trace and the detector (Section 3.7).
   3. **Support and correctness:** a manual audit, which by these criteria measures plausibility and factual support,
@@ -70,7 +70,7 @@ of them attacks) were derived from them with Zeek (Abed Zadeh et al., 2025).
   - The same connection was recorded at up to three capture points. A split by connection group keeps the copies
     together.
   - Duplicates were extensive. Each (feature vector, class) pair is kept only once across the splits.
-  - The authors' code applies SMOTE before the split (NetsLab-Demo, 2025). We use no oversampling and class-balanced
+  - The authors' code applies SMOTE before the split (NetsLab-Demo, 2025). I use no oversampling and class-balanced
     weights instead.
 - **Features:** 75, with no IP addresses, source ports or raw destination ports. They include Zeek's history letters
   and connection states, and bytes per packet.
@@ -136,7 +136,7 @@ recommended response.
 
 **When an answer fails.** The validator is the judge the assignment requires (Part 3), and the model's first
 answer is final: it is not turned back. The assignment allows a failed requirement to "retry or declare the
-investigation incomplete" (Part 2); we declare it.
+investigation incomplete" (Part 2); I declare it.
 - A decision made before every required tool succeeded, or an answer that fails validation, makes the investigation
   `incomplete`. The answer is kept for the audit, marked unverified, and the report lists what failed.
 - After every result the model is told which required tools a complete investigation still needs: information
@@ -179,7 +179,7 @@ evidence-removal experiment.
   - **sufficiency:** the drop when all other columns are replaced (DeYoung et al., 2020, as discussed by Jacovi &
     Goldberg, 2020);
   - both are compared with replacing k random columns.
-- **Support (manual audit, by the author).** For benign, attack and hard cases, each claim is checked for numerical
+- **Support (manual audit, done by me).** For benign, attack and hard cases, each claim is checked for numerical
   accuracy, agreement with the explanation output, and whether the cited passage supports it. The unsupported-claim
   rate is unsupported claims divided by claims checked.
 
@@ -202,7 +202,7 @@ operating system's file cache, so after the first run the model file is normally
 **What is recorded per investigation**, from model preparation to the written report, so tools, retrieval and
 validation are inside the boundary: latency; input and output tokens; model and tool calls; peak resident memory; and
 energy. CPU energy is read from Intel RAPL (run as root, labelled *measured*; otherwise CodeCarbon's load-based
-estimate, labelled *modelled*; CodeCarbon, n.d.). RAM energy is always modelled. RAPL covers the whole CPU package, not only our
+estimate, labelled *modelled*; CodeCarbon, n.d.). RAM energy is always modelled. RAPL covers the whole CPU package, not only my
 process; the display, disk and network are outside the boundary, and so is loading the model file when a process
 starts. Setup and detector training are reported separately (Section 4.1).
 
@@ -245,7 +245,7 @@ starts. Setup and detector training are reported separately (Section 4.1).
   - erasing 1, 3 and 5 random columns drops it by 0.05, 0.38 and 0.50;
   - local accuracy error is 7.5 × 10⁻¹⁴.
 
-### 4.4 Manual audit — **TO FILL** (by the author)
+### 4.4 Manual audit — **TO FILL** (by me)
 Cases audited, claims checked, unsupported claims and their kinds (wrong number, explanation mismatch, passage does
 not support).
 
@@ -291,7 +291,7 @@ following.
   `incomplete`. The model answered before using every required tool (it had not been told they were required), read
   "Missing tools: retrieve_knowledge" as "not available", and copied its own rejected answers, up to 9 times; 78% of
   the time went into answers that were turned back. The changes of Section 3.5 followed. They were made after reading
-  those traces (not the labels) on evaluation cases, which we disclose; the run is reproducible from its recorded
+  those traces (not the labels) on evaluation cases, which I disclose; the run is reproducible from its recorded
   commit.
 - **Coaching the answer did not pay.** The second run, with those changes, was stopped after 6 finished cases: all
   `incomplete`, 46% of the time in answers that were turned back. In 3 cases the model answered before searching
@@ -342,7 +342,7 @@ following.
 - G. How to run: `HOW_TO_RUN.md`; dependency versions: `requirements-lock.txt`.
 - H. Raw results and resource logs of both configurations — **TO FILL**: `results/evaluation/`.
 - I. Demonstration video script: `docs/final-report/video-script.md`.
-- J. What the author read. First the dataset descriptor, to understand the O-RAN testbed and where the flow records
+- J. What I read. First the dataset descriptor, to understand the O-RAN testbed and where the flow records
   come from (Abed Zadeh et al., 2025), with the authors' notebooks (NetsLab-Demo, 2025). Then the papers behind each
   method: Breiman (2001) for the detector; Lundberg and Lee (2017) and Lundberg et al. (2020) for SHAP and TreeSHAP;
   Yao et al. (2023) for the agent loop; Jacovi and Goldberg (2020) for judging faithfulness. Then the assignment's

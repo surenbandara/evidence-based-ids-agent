@@ -1,6 +1,6 @@
 # Attack Class Selection
 
-**Decision (2026-12-13):** the intrusion detector classifies network flows into four classes:
+**My decision (2026-12-13):** the intrusion detector classifies network flows into four classes:
 
 | Class | Taken from `Network_Dataset.db` |
 |---|---|

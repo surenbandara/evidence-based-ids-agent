@@ -722,7 +722,7 @@ class Agent:
                     self._category, self._brief_due = named, action != "answer"
             except _Rejected as exc:
                 # Only a reply that is not a usable JSON action comes here: an answer is never turned back for what
-                # it says (the user's decision after evaluation run 2); _finish validates it and reports what is wrong.
+                # it says (decided after evaluation run 2); _finish validates it and reports what is wrong.
                 if forced and self._category is not None:
                     self.tracer.record("model", "action", "rejected", c.seconds * 1000, tokens=tokens,
                                        error=str(exc), result=c.content, started_at=started)

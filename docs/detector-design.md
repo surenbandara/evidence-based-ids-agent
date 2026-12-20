@@ -5,8 +5,8 @@
 **Covers:** Part 1 of the exercise. The agent, its tools and the evaluation of the agent are designed separately.
 
 Every choice below is tagged:
-- **[decided]**: confirmed by the author
-- **[proposed]**: put forward during planning and not yet separately confirmed. Approving this document confirms it.
+- **[decided]**: my decision
+- **[proposed]**: my plan when I wrote this document; what I built is in [detector-results.md](detector-results.md)
 
 Background:
 - [netslab-5goran-idd-data-audit.md](netslab-5goran-idd-data-audit.md): the data problems this design works around

@@ -7,7 +7,7 @@ plausibility and support; these measures are the automatic, graded part, compute
 
 - F1, answer to evidence: the validator checks that every cited event ID is a real result of the investigation and
   that quoted predictions and TreeSHAP values match it. In evaluation runs 1 and 2 an answer that failed was turned
-  back, and answer_drafts() counts how often and why; from run 3 the first answer is final (the user's decision), so
+  back, and answer_drafts() counts how often and why; from run 3 the first answer is final (decided after run 2), so
   F1 is the validator's result on it (validation.json), and answer_drafts() finds one draft per investigation.
 - F2, reasoning to action (reasoning_action): does the reply's stated next step, in its plan and in the
   forward-looking sentences of its reasoning, name the action it actually took? This is a keyword heuristic.

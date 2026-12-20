@@ -137,7 +137,6 @@ The two configurations differ in one thing only: whether the system prompt's sta
 PYTHONPATH=src .venv/bin/python -m evaluation.score --name improved runs/investigations/INV-<chat session>-*
 
 # baseline, as reported: the first 3 questions, each in its own process (or run them one by one)
-# (or, recording case 1 for the demo video: docs/final-report/video/record-baseline.sh)
 head -3 artifacts/evaluation/questions.jsonl | .venv/bin/python -c "import json,sys;[print(json.loads(l)['question']) for l in sys.stdin]" \
   | while IFS= read -r q; do sudo ./run.sh investigate --category full_investigation --hw-mon "$q" < /dev/null; done
 PYTHONPATH=src .venv/bin/python -m evaluation.score --compare artifacts/evaluator/scores-baseline.json \

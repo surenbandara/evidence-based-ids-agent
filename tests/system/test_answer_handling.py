@@ -1,4 +1,4 @@
-"""How an answer is handled (the user's decision of 2026-12-20, after evaluation run 2): the model's first answer is
+"""How an answer is handled (decided on 2026-12-20, after evaluation run 2): the model's first answer is
 final. The system does not turn it back with what to fix: it validates it, and the report says whether the
 investigation is complete and what is wrong. A decision made without every required tool, or an answer that fails
 validation, makes the investigation incomplete. Only a reply that is not a usable JSON action is sent back (tests in

@@ -7,7 +7,7 @@ The true classes come from the selection file (artifacts/evaluator/evaluation_ca
 read here, after the runs, and never by the agent. The scores go to artifacts/evaluator/scores-<name>.json; the printed
 summary holds aggregates only.
 
-How undecided cases are counted (decided by the user): an investigation's predicted class is its decision (benign, or
+How undecided cases are counted (the author's choice): an investigation's predicted class is its decision (benign, or
 the suspected attack class). An insufficient_evidence decision, an incomplete or failed investigation, and a case with
 no run all count as "insufficient_evidence", which matches no true class: wrong in accuracy and macro F1. Coverage,
 abstention and incomplete rates are reported beside them, with the accuracy on decided cases only.
