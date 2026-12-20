@@ -328,8 +328,8 @@ the system prompt cut its preparation by 71% and the energy by 8% per case, with
      questions and the diagnostic).
   4. The runs: improved, the 20 questions in one `sudo ./run.sh chat --category full_investigation --hw-mon`; baseline,
      the first 3 each in its own `sudo ./run.sh investigate …`; the diagnostic with `--diagnostic no-knowledge`.
-  5. After the runs: `python -m evaluation.score` (labels are read only here), `evaluation.audit_sheet`,
-     `evaluation.faithfulness`, then `figures/make_results.py` and `build_pdf.py`.
+  5. After the runs: `python -m evaluation.score` (labels are read only here), `evaluation.audit_sheet` and
+     `evaluation.faithfulness`.
   6. Any time: `./run.sh replay <session>.jsonl` reruns a saved investigation and reports any difference.
   - I checked steps 1–3 from a fresh clone of the public repository (the start of the video). The detector, the flow
     tables, the labels and the 21 questions came out byte-identical to mine, and all 408 tests passed. The check found
@@ -364,7 +364,8 @@ the system prompt cut its preparation by 71% and the energy by 8% per case, with
   - **Knowledge sources:** 34 verbatim passages from MITRE ATT&CK (seven techniques, above), IETF RFCs 791, 959, 4987
     and 9293, the Nmap Reference Guide (two pages) and the Zeek conn.log documentation, retrieved 2026-12-14; each
     source's URL, licence and SHA-256 are in `knowledge/SOURCES.md`.
-  - **Code:** MIT licence, <https://github.com/surenbandara/evidence-based-ids-agent>.
+  - **Code:** MIT licence, <https://github.com/surenbandara/evidence-based-ids-agent>, branch `system` (the default
+    branch; `main` is the same commit).
 - L. My main decisions, simply. The full record, with the evidence for each, is `docs/final-report/decisions/design-decisions.md`.
 
 | Decision | Why | Effect or evidence |

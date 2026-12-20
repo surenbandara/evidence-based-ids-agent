@@ -15,7 +15,7 @@ Tested on Ubuntu 22.04 with an Intel Core i7-1355U (6 threads used), 32 GB RAM (
 
 ## 0. Run everything, in order
 
-Each step says when to run it and what it writes. Steps 1-4 are needed once; steps 5-11 reproduce the reported
+Each step says when to run it and what it writes. Steps 1-4 are needed once; steps 5-10 reproduce the reported
 evaluation. `sudo` is needed only to read the CPU's energy counter (RAPL); without it energy is estimated.
 
 | # | When | Command | Writes |
@@ -29,8 +29,7 @@ evaluation. `sudo` is needed only to read the CPU's energy counter (RAPL); witho
 | 7 | Baseline run: 3 cases, a process each | section 6, "baseline" | 3 investigation folders |
 | 8 | Evidence-removal diagnostic | section 5, question 21 | 1 folder, marked as diagnostic |
 | 9 | After all runs: scores (labels are read only here) | section 5 and 6, `evaluation.score` | `artifacts/evaluator/scores-<name>.json` |
-| 10 | After 9: audit, faithfulness, figures | section 5, "Audit and figures" | `results/evaluation/audit-sheet.md`, `audit.json`; `artifacts/evaluation/faithfulness-<name>.json`; `docs/final-report/figures/results_*.png` |
-| 11 | Last: the report as PDF | `python3 docs/final-report/build_pdf.py` | `docs/final-report/report.pdf` |
+| 10 | After 9: audit and faithfulness | section 5, "Audit and faithfulness" | `results/evaluation/audit-sheet.md`, `audit.json`; `artifacts/evaluation/faithfulness-<name>.json` |
 | - | Any time: rerun a saved investigation | `./run.sh replay results/evaluation/baseline/session-20261220T165344Z.jsonl` | reruns the sample investigation and reports any difference |
 
 The runs I report are copied from `runs/` (not in git) to `results/evaluation/`: `improved/`, `baseline/`,
@@ -144,22 +143,18 @@ PYTHONPATH=src .venv/bin/python -m evaluation.score --name improved runs/investi
 - **Unsupported-claim rate:** from the audit, passed as `--audit results/evaluation/audit.json`.
 - **Output:** `artifacts/evaluator/scores-<name>.json`.
 
-**Audit and figures** (after the scores):
+**Audit and faithfulness** (after the scores):
 
 ```bash
 PYTHONPATH=src .venv/bin/python -m evaluation.audit_sheet runs/investigations/INV-<session>-*   # rules R1-R4 per claim
 PYTHONPATH=src .venv/bin/python -m evaluation.score --name improved --audit results/evaluation/audit.json \
     runs/investigations/INV-<session>-*
 PYTHONPATH=src .venv/bin/python -m evaluation.faithfulness --name improved runs/investigations/INV-<session>-*
-.venv/bin/python docs/final-report/figures/make_results.py --run "Run 1=results/evaluation/run1" \
-    --run "Run 2=results/evaluation/run2" --run "Final run=results/evaluation/improved" \
-    --baseline results/evaluation/baseline --improved results/evaluation/improved
 ```
 
 - `audit_sheet` writes `results/evaluation/audit-sheet.md` (every claim beside the result it cites, and the rule
   results) and `audit.json`. I reviewed and approved the sheet.
 - `faithfulness` gives F1-F3: the validator's result, reasoning-to-action agreement and the TreeSHAP erasure tests.
-- `make_results.py` draws the run comparison and the baseline-against-improved figure.
 
 The case plan and the scoring rules are in `docs/final-report/evaluation-cases.md`.
 
