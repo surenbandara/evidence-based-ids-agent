@@ -1,39 +1,35 @@
-# Demonstration video script (Part 5, at most 5 minutes)
+# Demonstration video (Part 5, at most 5 minutes)
 
-**When to record.** Record while running the first baseline case, after the improved run (A) has finished. That run
-is a real investigation of a held-out case, so it is both the demo and part of the evaluation. Run baseline cases 2–3
-afterwards with the loop at the end of this file.
+**How it is recorded.** After the improved run has finished, the user runs
+`docs/final-report/video/record-baseline.sh`. It records the screen while the first baseline case runs, then runs
+baseline cases 2–3 without recording. The case is a real held-out investigation, so it is both the demo and part
+of the evaluation.
+- A full-screen terminal shows `demo_view.py`: the model and machine, the case, then each model and tool call as the
+  system records it in the trace (event ID, tool, arguments, the evidence sent back to the model), then the report.
+  The viewer only reads files the system writes anyway; it never reads labels.
+- ffmpeg records the screen at 2 frames/s into `runs/video/baseline-1-raw.mkv`. Its CPU time during the case is saved
+  in `runs/video/ffmpeg-cpu.txt`; the report states it, since that case's time and energy include it.
+- Do not use the computer while it records (about 15 minutes); notification banners are turned off meanwhile.
 
-**Tools.**
-- Recorder: SimpleScreenRecorder (installed). Use its pause/resume hotkey, so the 15–25 minutes the model spends
-  thinking are not recorded.
-- Terminal: set its scrollback to unlimited before you start, so you can scroll back through the whole run.
-- Speeding up a clip (optional): `ffmpeg -i clip.mp4 -filter:v "setpts=PTS/8" -an clip-x8.mp4`. Say on screen that
-  the clip is sped up.
+**Editing (Claude, after scoring).** Cut and speed up the waiting with ffmpeg, add a caption to each scene (and say on
+screen when a part is sped up), and end with the baseline-versus-improved chart from the scores. The user watches it
+before uploading; a short voice-over is optional.
 
-| Time | Scene | Show (commands) | Say |
-|---|---|---|---|
-| 0:00–0:35 | **Model and local environment** | `head -6 models.json` · `ls -lh models/qwen3-1.7b/` · `lscpu \| grep "Model name"` · `free -h \| head -2` · `.venv/bin/python -c "import llama_cpp;print(llama_cpp.__version__)"` | Qwen3-1.7B, Q8_0 GGUF, Apache-2.0, run by llama-cpp-python 0.3.38 on the laptop CPU (i7-1355U, no GPU). No cloud model or service. |
-| 0:35–1:05 | **Held-out case, request submitted** | `sed -n 1p artifacts/evaluation/questions.jsonl` · then the run command below | The flow table holds only the held-out evaluation pool, without labels. The case was chosen by `select_cases` with seed 42. The category is fixed to a full investigation. |
-| 1:05–1:25 | **It starts** (then pause the recorder) | The first model reply: reasoning, plan, `query_flows` call, `EV-0001` / `EV-0002` | Every model reply and every tool call gets an event ID from the harness, not from the model. |
-| 1:25–2:55 | **The tools ran: call IDs and evidence** (after the run ends, scroll back up) | Each tool call in the terminal: `query_flows` → `inspect_traffic` (conn_state, history, benign comparison) → `run_detector` (class scores) → `explain_prediction` (TreeSHAP: base value, top features with SHAP values) → `retrieve_knowledge` (passage IDs, source, URL) | Point at each event ID and its result: the detector's prediction, the local explanation, the traffic observations, the retrieved passages. |
-| 2:55–3:50 | **Final assessment** | Open `runs/investigations/<ID>/report.md` (VS Code preview: Ctrl+Shift+V), and briefly `response.json` | Decision and class; each claim with its `EV-` IDs; scientific justification citing passages; uncertainty; recommended response. |
-| 3:50–4:15 | **Validation** | The report's *Validation* section, or `validation.json` | Schema, required tools completed, every cited event ID resolved, passages matched. `factual_review: not_evaluated`: truth is checked by the manual audit. |
-| 4:15–4:50 | **Baseline vs improved resources** | `hardware/power.png` of this run · the output of `score --compare` (below) | The baseline evaluates the system prompt in each process; the improved run restores it from the cache. Time, tokens, calls, memory and RAPL energy per investigation. |
-| 4:50–5:00 | **Close** | The repository README | Where the code, the report and the commands are. |
+| Scene | Shown | Assignment item |
+|---|---|---|
+| Model and environment | Qwen3-1.7B Q8_0 GGUF, link and licence; llama-cpp-python version, CPU only; CPU, RAM, OS | open model identifier, local execution environment |
+| The request | the first held-out question and the run command; the system's start-up lines (flow database, detector ID, knowledge, limits) | held-out case, submission of the request |
+| The investigation | each event: `EV-` ID, tool, arguments, result sent to the model: `query_flows`, `inspect_traffic`, `run_detector`, `explain_prediction` (TreeSHAP), `retrieve_knowledge` (passages) | tools executed with call IDs and evidence; detector prediction, local explanation, traffic, passages |
+| The report | `report.md`: decision, claims with `EV-` IDs, justification citing passages, uncertainty, response | final assessment |
+| Validation | the report's validation section: required tools, every cited ID resolved | execution validation result |
+| Resources | chart: time, tokens, calls, peak memory, energy, baseline vs improved (same 3 cases) | baseline and improved resource use |
 
 ## Commands
 
 ```bash
-# the first held-out question (scene 2), then run it
-Q=$(sed -n 1p artifacts/evaluation/questions.jsonl | .venv/bin/python -c "import json,sys;print(json.loads(sys.stdin.read())['question'])")
-echo "$Q"
-sudo ./run.sh investigate --category full_investigation --hw-mon "$Q"
+# after the improved run: baseline case 1 recorded, then cases 2-3
+docs/final-report/video/record-baseline.sh
 
-# baseline cases 2-3 afterwards (not recorded); or run them one by one
-sed -n 2,3p artifacts/evaluation/questions.jsonl | .venv/bin/python -c "import json,sys;[print(json.loads(l)['question']) for l in sys.stdin]" \
-  | while IFS= read -r q; do sudo ./run.sh investigate --category full_investigation --hw-mon "$q" < /dev/null; done
-
-# scene 7, once both configurations are scored
-PYTHONPATH=src .venv/bin/python -m evaluation.score --compare artifacts/evaluator/scores-baseline.json artifacts/evaluator/scores-improved-5.json
+# once both configurations are scored (the improved run restricted to the same 3 cases)
+PYTHONPATH=src .venv/bin/python -m evaluation.score --compare artifacts/evaluator/scores-baseline.json artifacts/evaluator/scores-improved.json
 ```
