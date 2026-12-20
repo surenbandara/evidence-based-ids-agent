@@ -21,7 +21,7 @@
   },
   "max_model_calls": 20,
   "max_tokens": 12000,
-  "max_seconds": 3000.0,
+  "max_seconds": 900.0,
   "default_limit": 10,
   "query_seconds": 10.0,
   "reply_format": "plan",

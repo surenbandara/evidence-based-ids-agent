@@ -20,13 +20,19 @@ def test_the_case_is_read_from_the_question_not_from_the_model():
     assert case_in("How many flows use port 21?") is None
 
 
-def test_the_brief_names_the_case_and_the_answer_fields_but_not_the_tools(flow_db):
-    """The model chooses its tools itself; validation still checks the category's required tools."""
+def test_the_brief_names_the_case_the_answer_fields_and_which_results_an_answer_needs(flow_db):
+    """In the first evaluation run the model answered before it had used every required tool: it was never told they
+    were required. The brief states the requirement, not when to use a tool."""
     flows = FlowQuery(flow_db, 2.0)
     text = brief("full_investigation", "case-000101", flows)
     assert text.startswith("Category: full_investigation")
-    assert "Required tools" not in text
     assert "Case: case-000101 (in the flow table)" in text and "decision" in text
+    assert ("A benign or attack decision is accepted only after each of these tools has given a successful result in "
+            "this investigation: query_flows, inspect_traffic, run_detector, explain_prediction, retrieve_knowledge."
+            ) in text
+    assert "only after each of these tools has given a successful result in this investigation: query_flows." in \
+        brief("flow_query", None, flows)
+    assert "accepted only after" not in brief("unsupported_query", None, flows)
 
 
 def test_the_brief_says_when_the_case_is_missing_or_not_given(flow_db):

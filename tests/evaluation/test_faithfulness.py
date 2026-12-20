@@ -51,6 +51,21 @@ def test_rejected_replies_and_compaction_calls_are_not_counted():
     assert r["replies"] == 0 and r["plan_checked"] == 0
 
 
+def test_answer_drafts_read_the_current_messages_and_ignore_their_list_of_citable_results():
+    trace = [model_event("EV-0009", "r", [], "answer", status="rejected",
+                         error="A definitive decision needs a successful result from every required tool, and this "
+                               "investigation has none yet from: retrieve_knowledge. These tools are available: call "
+                               "retrieve_knowledge next, then answer again."),
+             model_event("EV-0012", "r", [], "answer", status="rejected",
+                         error="Correct the evidence/answer before concluding: definitive decision requires "
+                               "scientific_justification. To fix: fill assessment.scientific_justification with claims "
+                               "citing EV-0010. Results you can cite: query_flows EV-0002."),
+             dict(model_event("EV-0013", "r", [], "answer"), summary={"retries": 2, "not_valid": "..."})]
+    d = answer_drafts(trace)
+    assert d == {"drafts": 3, "accepted": 0, "kept_not_valid": 1, "rejected": 2,
+                 "reasons": {"missing_tools": 1, "empty_section": 1}}
+
+
 def test_answer_drafts_count_why_drafts_were_turned_back():
     trace = [model_event("EV-0009", "r", [], "answer", status="rejected",
                          error="A definitive investigation needs ... Missing tools: retrieve_knowledge."),
@@ -59,7 +74,7 @@ def test_answer_drafts_count_why_drafts_were_turned_back():
                                "not match cited result; model_explanation[1]: cite inspection confirming the same"),
              model_event("EV-0013", "r", [], "answer")]
     d = answer_drafts(trace)
-    assert d == {"drafts": 3, "accepted": 1, "rejected": 2,
+    assert d == {"drafts": 3, "accepted": 1, "kept_not_valid": 0, "rejected": 2,
                  "reasons": {"missing_tools": 1, "value_mismatch": 1, "missing_citation": 1}}
 
 

@@ -656,14 +656,14 @@ def test_status_is_incomplete_when_a_required_tool_never_succeeded(make_agent):
 def test_the_guard_turns_back_an_attack_decision_without_its_evidence_every_time(make_agent):
     replies = [query("flow_id = 'case-000101'"), detect("EV-0002"),
                assessment("attack", detector="EV-0004"),       # turned back: evidence missing
-               assessment("attack", detector="EV-0004"),       # turned back again
-               assessment("attack", detector="EV-0004")]       # the last call: the fallback answer replaces it
+               assessment("attack", detector="EV-0004")]       # its one retry: the fallback answer replaces it
     agent, model, _ = make_agent(replies, category="full_investigation", max_model_calls=5)
     turn = agent.ask("Investigate case-000101.")
-    assert [e.status for e in turn.events if e.kind == "model"] == ["ok", "ok", "rejected", "rejected", "rejected"]
-    assert turn.events[4].error == ("A definitive investigation needs a real selected flow and all required evidence. "
-                                    "Missing tools: inspect_traffic, explain_prediction, retrieve_knowledge. "
-                                    "Gather evidence or use insufficient_evidence.")
+    assert [e.status for e in turn.events if e.kind == "model"] == ["ok", "ok", "rejected", "rejected"]
+    assert turn.events[4].error == ("A definitive decision needs a successful result from every required tool, and "
+                                    "this investigation has none yet from: inspect_traffic, explain_prediction, "
+                                    "retrieve_knowledge. These tools are available: call inspect_traffic next, then "
+                                    "answer again. If a tool cannot give a result, answer insufficient_evidence.")
     assert turn.status == "incomplete" and turn.response["assessment"]["decision"] == "insufficient_evidence"
 
 
@@ -808,10 +808,16 @@ def test_the_agent_asks_for_its_reply_format(tmp_path, flow_db, knowledge_file):
     assert "reasoning" in model.calls[1]["schema"]["oneOf"][0]["properties"]
 
 
-def test_the_experiment_prompt_explains_columns_and_tools_without_examples():
+def test_the_experiment_prompt_explains_columns_and_tools_and_its_only_examples_are_recoveries():
+    """No examples of investigating (an experiment); after the first evaluation run (the model resent rejected
+    answers), two examples show what to do when an answer is not accepted."""
     from system.config import ROOT
     text = (ROOT / "src" / "system" / "prompt_experiment.txt").read_text()
-    assert "example" not in text.lower() and "e.g." not in text
+    lines = text.splitlines()
+    assert [x for x in lines if "example" in x.lower()] == [x for x in lines if x.startswith("8. The system checks")]
+    assert "e.g." not in text
+    replies = [i for i, x in enumerate(lines) if x.startswith("Reply: ")]
+    assert len(replies) == 2 and all(lines[i - 1].startswith("System: Your answer (") for i in replies)
     for word in ("reasoning", "plan", "conn_state", "history", "src_bytes", "query_flows", "run_detector",
                  "explain_prediction", "Do not guess"):
         assert word in text, word

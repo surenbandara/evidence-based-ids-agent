@@ -5,31 +5,27 @@ the references are at the end.*
 
 ## 1. Introduction
 
-**The problem.**
-- An intrusion detector gives a class and a score, but an analyst also needs to know:
-  - why the detector decided as it did;
-  - whether the observed traffic supports the decision;
-  - which attack mechanism it matches;
-  - what to do about it.
-- A language-model agent can gather that evidence with tools and write an assessment (Yao et al., 2023). But its
-  text explanation can sound convincing without reflecting what actually happened: plausibility is not faithfulness
-  (Jacovi & Goldberg, 2020).
-- In security, an unsupported conclusion is worse than none.
+**The problem.** An intrusion detector gives a class and a score. An analyst also needs to know why it decided,
+whether the traffic supports the decision, which attack mechanism it matches and what to do. A language-model agent
+can gather that evidence with tools (Yao et al., 2023), but its explanation can sound convincing without reflecting
+what happened: plausibility is not faithfulness (Jacovi & Goldberg, 2020). In security, an unsupported conclusion is
+worse than none.
 
-**The objective:**
-- an agent that runs entirely on a laptop CPU with an open-weight model;
-- it investigates one network flow with real tools;
-- it cites the tool results behind every claim, and a deterministic validator checks those citations;
-- it reports its resource and energy cost, alongside one change that reduces that cost.
+**The objective:** an agent that runs entirely on a laptop CPU with an open-weight model, investigates one network
+flow with real tools, cites the tool result behind every claim (checked by a deterministic validator), and reports
+its resource and energy cost, with one change that reduces that cost.
 
-**Data and classes.**
-- The data are the Zeek flow records of NetsLab-5GORAN-IDD (Abed Zadeh et al., 2025).
-- The classes are benign traffic and three attacks:
-  - SYN flood (MITRE ATT&CK T1499.001);
-  - TCP port scan (T1046);
-  - FTP password guessing (T1110.001).
+**Data and classes.** The Zeek flow records of NetsLab-5GORAN-IDD (Abed Zadeh et al., 2025): benign traffic and three
+attacks, SYN flood (MITRE ATT&CK T1499.001), TCP port scan (T1046) and FTP password guessing (T1110.001).
 
 ## 2. Scientific background
+
+**Setting: the O-RAN testbed.** O-RAN splits a 5G base station into a radio unit (O-RU), a distributed unit (O-DU)
+and a central unit (O-CU), with RAN intelligent controllers beside them. In the NetsLab testbed, user devices,
+one of them malicious, connect through these units to the 5G core. The core's user plane carries all their traffic,
+benign or malicious, to an O-Cloud edge server that hosts the attacked services (web, SSH, FTP and open ports).
+Packets were captured with Wireshark at the O-CU, and the higher-layer flow records we use (1,723,817 flows, about 90%
+of them attacks) were derived from them with Zeek (Abed Zadeh et al., 2025).
 
 **Attack mechanisms.**
 - **SYN flood.** A SYN flood sends many TCP connection requests and never completes the handshake. Each one makes the
@@ -42,8 +38,6 @@ the references are at the end.*
 
 **Detector.**
 - A random forest averages many decorrelated decision trees (Breiman, 2001).
-- On tabular data of this kind, tree ensembles match or beat deep networks at a far lower cost (Grinsztajn et al.,
-  2022; Shwartz-Ziv & Armon, 2022).
 
 **Explanation method.**
 - SHAP attributes a prediction to the input features with Shapley values. They are the only additive attributions
@@ -54,9 +48,7 @@ the references are at the end.*
 
 **Agent tool use.**
 - ReAct interleaves reasoning and actions, so that observations from tools ground the next step and reduce
-  hallucinated facts (Yao et al., 2023).
-- Our agent follows that loop. The model's replies are constrained to a JSON grammar, and every tool result receives
-  an event ID that later claims must cite.
+  hallucinated facts (Yao et al., 2023). Our agent follows that loop.
 
 **Criteria for judging justifications.**
 - Jacovi and Goldberg (2020) separate two criteria:
@@ -78,7 +70,8 @@ the references are at the end.*
   - The same connection was recorded at up to three capture points. A split by connection group keeps the copies
     together.
   - Duplicates were extensive. Each (feature vector, class) pair is kept only once across the splits.
-  - The authors' code applies SMOTE before the split. We use no oversampling and class-balanced weights instead.
+  - The authors' code applies SMOTE before the split (NetsLab-Demo, 2025). We use no oversampling and class-balanced
+    weights instead.
 - **Features:** 75, with no IP addresses, source ports or raw destination ports. They include Zeek's history letters
   and connection states, and bytes per packet.
 - **Model:** a 100-tree random forest (Breiman, 2001).
@@ -89,40 +82,26 @@ the references are at the end.*
 
 ![Figure 1: architecture](figures/architecture.png)
 
-**Model and settings.**
-- The agent is Qwen3-1.7B, quantised to 8 bits (GGUF Q8_0; Qwen Team, 2025), run by llama.cpp through
-  llama-cpp-python on 6 CPU threads.
-- Context is 8,192 tokens, temperature 0.7, seed 42.
-
-**Replies.**
-- Each reply is one JSON object constrained by a grammar generated from a JSON schema: `reasoning`, `plan` (the steps
-  still to do, rewritten after every result), the action and its arguments.
-- The first reply also names a query category.
-- Qwen3's "thinking" mode cannot run under the grammar, because the grammar forces the reply to start with `{`. The
-  explicit `reasoning` and `plan` fields take its place.
-
-**System prompt** (`prompt_experiment.txt`).
-- It explains how the system works:
-  - event IDs;
-  - a scratchpad that keeps every result;
-  - tool guides, which are instructions and not evidence.
-- It defines every database column and coded value, and says what each tool does.
-- It says when not to conclude: "if no result shows something, do not state it".
-- It gives no worked examples and does not prescribe when to use a tool: the model plans its own tool use.
-
-**Category.**
-- For the evaluation, the category is fixed to `full_investigation` by the harness. A probe of the model's
-  first-reply probabilities showed that the 1.7B model cannot choose categories reliably (Section 6).
-
-**Limits.**
-- 20 model calls and 3,000 s per investigation. The last call may only answer.
-- Two repeated identical calls force an answer.
-- A result too large for the remaining context is withheld and can be paged from the scratchpad.
-- **Compaction.** At 75% context use:
-  - one extra model call writes notes;
-  - each note must cite real event IDs;
-  - the conversation is replaced by the question and a checkpoint. In the checkpoint, Python writes the key numbers
-    of every tool result, so no result can be invented.
+- **Model.** Qwen3-1.7B, quantised to 8 bits (GGUF Q8_0; Qwen Team, 2025), run by llama.cpp through
+  llama-cpp-python on 6 CPU threads; context 8,192 tokens, temperature 0.7, seed 42.
+- **Replies.** Each reply is one JSON object constrained by a grammar: `reasoning`, `plan` (the steps still to do,
+  rewritten after every result), the action and its arguments. Qwen3's "thinking" mode cannot run under the grammar,
+  which forces the reply to start with `{`; the `reasoning` and `plan` fields take its place.
+- **System prompt** (`prompt_experiment.txt`). It explains event IDs, the scratchpad that keeps every result and the
+  tool guides (instructions, not evidence); defines every database column and coded value; says what each tool does
+  and "if no result shows something, do not state it". It has no worked examples of an investigation and does not
+  say when to use a tool: the model plans its own tool use. Its only examples show what to do when an answer is turned
+  back (added after the first evaluation run, Section 5).
+- **Category.** Fixed to `full_investigation` by the harness for the evaluation: a probe of the model's first-reply
+  probabilities showed that the 1.7B model cannot choose categories reliably (Section 5). With the first result, a
+  brief names the case, the answer's fields and the tools that must each have succeeded before an answer is accepted
+  (not when to use them).
+- **Limits.** 20 model calls and 900 s per investigation; the last call may only answer; two identical calls force
+  an answer, unless a required tool is still missing; a result too large for the remaining context is withheld.
+- **Compaction.** At 75% context use, one model call writes notes that must cite real event IDs, and the conversation
+  is replaced by the question, the notes and a checkpoint in which Python lists the key numbers of every tool result,
+  so no result can be invented. The last message still to act on is kept. A nearly full context is compacted
+  first; an answer is forced only if it is still full.
 
 ### 3.3 Tools
 | Tool | What it does |
@@ -135,29 +114,17 @@ the references are at the end.*
 | `read_scratchpad`, `tool_guide` | Reading saved results back; a tool's input and output description |
 
 ### 3.4 Evidence trace
-- Every model call and tool call becomes a trace event with:
-  - an ID `EV-NNNN`;
-  - its arguments, status, duration and tokens;
-  - the full result;
-  - the exact text sent to the model.
-- A session record stores:
-  - the settings;
-  - the SHA-256 of the prompt, guides, database, knowledge base and model;
-  - the detector's model ID;
-  - the git commit and library versions.
-- `run.sh replay` reruns a session with these settings and reports where, if anywhere, the steps or the answer
-  differ.
+- Every model call and tool call is a trace event, written by the harness: an ID `EV-NNNN`, its arguments, status,
+  duration, tokens, the full result and the exact text sent to the model.
+- A session record stores the settings, the SHA-256 of the prompt, guides, database, knowledge base and model, the
+  detector's model ID, the git commit and library versions. `run.sh replay` reruns a session with them and reports
+  where, if anywhere, the steps or the answer differ.
 
 ### 3.5 Structured assessment and validation
-**The answer.**
-- A full investigation answers with:
-  - the model prediction;
-  - observed behaviour;
-  - TreeSHAP evidence: the strongest absolute feature, and the strongest opposite-sign feature if any;
-  - a scientific justification citing passages;
-  - conflicting evidence and alternative explanations;
-  - the decision (benign, attack or `insufficient_evidence`), suspected class, severity, uncertainty, and a
-    recommended response.
+**The answer.** The model prediction; observed behaviour; TreeSHAP evidence (the strongest feature, and the strongest
+opposite-sign one if any); a scientific justification citing passages; conflicting evidence and alternative
+explanations; the decision (benign, attack or `insufficient_evidence`), suspected class, severity, uncertainty and a
+recommended response.
 
 **The validator.** A deterministic validator checks:
 - the schema;
@@ -167,9 +134,13 @@ the references are at the end.*
 - structural rules: the quoted prediction and SHAP values equal the tool outputs, and a SHAP claim also cites the
   inspection showing the same value.
 
-**When an answer fails.**
-- A failing answer is turned back with the exact event IDs to cite.
-- If the budget runs out, a deterministic `insufficient_evidence` answer is returned.
+**When an answer fails.** The validator is the judge required by the assignment; turning answers back is our own
+coaching, so it is limited and counted (F1).
+- A failing answer is turned back with what to change: the tool to call next, or the exact event ID to cite (with
+  `read_scratchpad` to look again). The answer itself is not sent back, only a summary and the errors.
+- One retry, reset when a new required tool succeeds. Then a missing tool ends the investigation `incomplete`
+  (an `insufficient_evidence` answer); otherwise the model's own answer is kept, marked unverified and `incomplete`.
+- If a limit forces an answer that fails, the same rule applies.
 - Validation shows traceability, not truth: `factual_review` is always `not_evaluated`.
 
 ### 3.6 Evaluation design
@@ -214,20 +185,22 @@ evidence-removal experiment.
 - **Improved:** all investigations run in one process. The system prompt's key-value cache is evaluated once and
   restored before each question, so each question starts from the same state.
 
-**Controls.**
-- The model's input and the evidence requirements are identical in both.
-- Both run on the same 20 cases and the same hardware.
+**Controls.** The model's input, settings and evidence requirements are identical; only the process boundary
+differs. The improved configuration ran all 20 cases. For time, the baseline ran the first 3 questions of the
+shuffled, label-free question list, and the comparison uses those same 3 cases from both configurations. Each case ran
+once; variation is reported across cases.
 
-**What is recorded per investigation.**
-- Latency, including tools, retrieval and validation.
-- Input and output tokens, and model and tool calls.
-- Peak resident memory.
-- Energy, labelled by how it was obtained:
-  - CPU energy from Intel RAPL when run as root, labelled *measured*;
-  - otherwise CodeCarbon's load-based estimate, labelled *modelled*;
-  - RAM energy is always modelled.
+**Hardware and conditions.** Intel Core i7-1355U laptop CPU (no GPU used), 32 GB RAM, Ubuntu 22.04; the power
+source and CPU governor of each run are recorded in its `hardware/summary.json`. In the improved run the first
+investigation evaluates the system prompt (the warm-up) and the others restore it. Neither configuration clears the
+operating system's file cache, so after the first run the model file is normally read from memory.
 
-Detector training is reported separately (Section 4.1).
+**What is recorded per investigation**, from model preparation to the written report, so tools, retrieval and
+validation are inside the boundary: latency; input and output tokens; model and tool calls; peak resident memory; and
+energy. CPU energy is read from Intel RAPL (run as root, labelled *measured*; otherwise CodeCarbon's load-based
+estimate, labelled *modelled*; CodeCarbon, n.d.). RAM energy is always modelled. RAPL covers the whole CPU package, not only our
+process; the display, disk and network are outside the boundary, and so is loading the model file when a process
+starts. Setup and detector training are reported separately (Section 4.1).
 
 ## 4. Results
 
@@ -243,8 +216,21 @@ Detector training is reported separately (Section 4.1).
 - **Cost:** training 0.97 s, model file 428 KB, 3.9 ms per flow on the CPU.
 
 ### 4.2 Agent evaluation — **TO FILL**
-Table: accuracy (95% CI), macro F1, false-positive rate, coverage, abstention, incomplete rate, decided accuracy, tool
-completion, evidence resolution, unsupported-claim rate; confusion matrix including `insufficient_evidence`.
+**Table 1.** Agent decisions on the 20 held-out cases (improved configuration). Undecided cases count as wrong.
+
+| Measure | Value |
+|---|---|
+| Accuracy (95% Wilson CI) | |
+| Macro F1 | |
+| False-positive rate (benign called attack) | |
+| Coverage (decided cases) | |
+| Abstention (`insufficient_evidence`) / incomplete | |
+| Accuracy on decided cases | |
+| All required tools completed | |
+| Cited evidence IDs resolved | |
+| Unsupported-claim rate (manual audit) | |
+
+**Table 2.** Confusion matrix (rows: true class; columns: agent decision, including `insufficient_evidence`).
 
 ### 4.3 Faithfulness — **TO FILL**
 - F1: draft rejection rate and reasons.
@@ -256,12 +242,25 @@ completion, evidence resolution, unsupported-claim rate; confusion matrix includ
   - local accuracy error is 7.5 × 10⁻¹⁴.
 
 ### 4.4 Manual audit — **TO FILL** (by the author)
+Cases audited, claims checked, unsupported claims and their kinds (wrong number, explanation mismatch, passage does
+not support).
 
 ### 4.5 Evidence-removal diagnostic — **TO FILL**
+The same port-scan case with and without passages: decision, uncertainty, what the justification cites, validation.
 
 ### 4.6 Quality and resources: baseline against improved — **TO FILL**
-Table: latency, prompt preparation, tokens, calls, peak memory, energy (measured or modelled), and accuracy and macro
-F1 for both configurations.
+**Table 3.** Per investigation, mean (standard deviation) over the same 3 cases.
+
+| Measure | Baseline | Improved | Change |
+|---|---|---|---|
+| Latency (s) | | | |
+| Prompt preparation (s) | | | |
+| Input / output tokens | | | |
+| Model / tool calls | | | |
+| Peak memory (MB) | | | |
+| CPU energy (J, measured) | | | |
+| RAM energy (J, modelled) | | | |
+| Correct decisions (of 5) | | | |
 
 ## 5. Discussion — partly **TO FILL**
 
@@ -289,6 +288,13 @@ following.
     resent it unchanged until its context ran out.
   - Naming the exact event IDs to cite was needed.
 
+- **The first evaluation run failed on paperwork, not on reading.** 10 of its 11 finished cases ended
+  `incomplete`. The model answered before using every required tool (it had not been told they were required), read
+  "Missing tools: retrieve_knowledge" as "not available", and copied its own rejected answers, up to 9 times; 78% of
+  the time went into answers that were turned back. The changes of Section 3.5 followed. They were made after reading
+  those traces (not the labels) on evaluation cases, which we disclose; the run is reproducible from its recorded
+  commit.
+
 **Limitations.**
 - **The detector:** tool artefacts, one flow at a time, no timestamps or identities, uncalibrated scores.
 - **The knowledge base** has no O-RAN material.
@@ -301,22 +307,23 @@ following.
 ## References
 - Abed Zadeh, F., Civciss, A., Ravihansa, V., Sandeepa, C., Liyanage, M. (2025). Descriptor: 5G Open Radio Access
   Network Multi-Modal Intrusion Detection Dataset (NetsLab-5GORAN-IDD). *IEEE Data Descriptions*, 2, 348–357.
+  doi:10.1109/IEEEDATA.2025.3614167. Dataset: doi:10.34740/kaggle/ds/7416931.
 - Breiman, L. (2001). Random Forests. *Machine Learning*, 45(1), 5–32.
+- CodeCarbon (n.d.). Methodology. <https://mlco2.github.io/codecarbon/methodology.html>
 - DeYoung, J., Jain, S., Rajani, N. F., Lehman, E., Xiong, C., Socher, R., Wallace, B. C. (2020). ERASER: A Benchmark
   to Evaluate Rationalized NLP Models. *ACL 2020*. (Cited through Jacovi & Goldberg, 2020; not in `papers/`.)
-- Grinsztajn, L., Oyallon, E., Varoquaux, G. (2022). Why do tree-based models still outperform deep learning on
-  typical tabular data? *NeurIPS 2022 Datasets and Benchmarks*.
 - Jacovi, A., Goldberg, Y. (2020). Towards Faithfully Interpretable NLP Systems: How Should We Define and Evaluate
   Faithfulness? *ACL 2020*, 4198–4205.
 - Lundberg, S. M., Lee, S.-I. (2017). A Unified Approach to Interpreting Model Predictions. *NeurIPS 2017*.
 - Lundberg, S. M., Erion, G., Chen, H., et al. (2020). From local explanations to global understanding with
   explainable AI for trees. *Nature Machine Intelligence*, 2, 56–67. (Preprint: arXiv:1905.04610, 2019.)
+- NetsLab-Demo (2025). Netslab-5G-ORAN-IDD analysis notebooks.
+  <https://github.com/NetsLab-Demo/NetsLab-Demo-Netslab-5G-ORAN-IDD>
 - MITRE ATT&CK: T1046, T1110.001, T1499.001 (retrieved 2026-12-14). <https://attack.mitre.org/>
 - Nmap Project (G. Lyon). Nmap Reference Guide: Port Scanning Basics; Port Scanning Techniques.
 - Qwen Team (2025). Qwen3 Technical Report. arXiv:2505.09388.
 - RFC 791 (Internet Protocol), RFC 959 (FTP), RFC 4987 (TCP SYN Flooding Attacks and Common Mitigations), RFC 9293
   (TCP). IETF.
-- Shwartz-Ziv, R., Armon, A. (2022). Tabular data: Deep learning is not all you need. *Information Fusion*, 81, 84–90.
 - Yao, S., Zhao, J., Yu, D., Du, N., Shafran, I., Narasimhan, K., Cao, Y. (2023). ReAct: Synergizing Reasoning and
   Acting in Language Models. *ICLR 2023*.
 - Zeek Project. Zeek documentation: base/protocols/conn/main.zeek (conn.log fields).
@@ -326,6 +333,14 @@ following.
 - B. Design decisions: `docs/final-report/decisions/`.
 - C. Evaluation case plan: `docs/final-report/evaluation-cases.md`.
 - D. Capability questions and answer sheet: `docs/final-report/capability-questions.md`.
-- E. Sample incident report, its assessment and trace — **TO FILL**.
+- E. Sample incident report, its assessment and trace — **TO FILL**: `docs/final-report/sample/`.
 - F. Hardware graphs and reasoning excerpts — **TO FILL**.
-- G. How to run: `HOW_TO_RUN.md`.
+- G. How to run: `HOW_TO_RUN.md`; dependency versions: `requirements-lock.txt`.
+- H. Raw results and resource logs of both configurations — **TO FILL**: `results/evaluation/`.
+- I. Demonstration video script: `docs/final-report/video-script.md`.
+- J. What the author read. First the dataset descriptor, to understand the O-RAN testbed and where the flow records
+  come from (Abed Zadeh et al., 2025), with the authors' notebooks (NetsLab-Demo, 2025). Then the papers behind each
+  method: Breiman (2001) for the detector; Lundberg and Lee (2017) and Lundberg et al. (2020) for SHAP and TreeSHAP;
+  Yao et al. (2023) for the agent loop; Jacovi and Goldberg (2020) for judging faithfulness. Then the assignment's
+  suggested starting points: MITRE ATT&CK T1046 and the related techniques, and CodeCarbon's methodology. Notes on
+  the architecture: `docs/netslab-5goran-idd-architecture.md`.

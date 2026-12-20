@@ -139,14 +139,13 @@ De-duplication removes 81% of the 626,767 selected connections, mostly SYN-flood
 
 ## 6. Why a random forest and not a deep learning model
 
-The assignment asks for one lightweight detector, such as a random forest or a small neural network. A random forest (Breiman, 2001) was chosen for six reasons.
+The assignment asks for one lightweight detector, such as a random forest or a small neural network. A random forest (Breiman, 2001) was chosen for five reasons.
 
-1. **The data is tabular.** Each flow is a short vector of mixed counts, sizes, durations and one-hot categories. On tabular data of this size, tree ensembles match or beat deep networks and need far less tuning (Grinsztajn et al., 2022; Shwartz-Ziv & Armon, 2022).
-2. **There is no room for a deep model to do better.** A decision tree with 29 nodes already reaches macro F1 0.9995 on the test set, and the forest makes 5 errors in 11,601 flows. A deep model could at most remove those 5 errors, at a much higher training and inference cost. More capacity would also give it more room to memorise capture artefacts (section 8).
-3. **Exact, fast explanations for the agent.** The agent's `explain_prediction` tool uses TreeSHAP, which computes exact Shapley values for tree models in polynomial time (Lundberg et al., 2020). For a neural network, SHAP values must be approximated by sampling (KernelSHAP) or by approximate back-propagation rules (DeepSHAP) (Lundberg & Lee, 2017). Exact explanations matter here, because the agent cites them as evidence.
-4. **Low cost on a CPU.** The exercise is about energy-efficient investigation. The forest trains in 0.97 s on a 12-core laptop CPU, the whole 8-model grid search takes 19 s, the model file is 428 KB, and one flow is classified in 3.9 ms. No GPU is needed.
-5. **Few preprocessing choices.** Trees need no feature scaling, and they are not affected by heavy-tailed byte counts or by capture points that count every packet twice. Balanced class weights handle the imbalance without synthetic data, avoiding the SMOTE leakage found in the authors' code.
-6. **Reproducible.** With a fixed seed and single-threaded prediction, the stored scores and the agent's live scores are byte-identical.
+1. **There is no room for a deep model to do better.** A decision tree with 29 nodes already reaches macro F1 0.9995 on the test set, and the forest makes 5 errors in 11,601 flows. A deep model could at most remove those 5 errors, at a much higher training and inference cost. More capacity would also give it more room to memorise capture artefacts (section 8).
+2. **Exact, fast explanations for the agent.** The agent's `explain_prediction` tool uses TreeSHAP, which computes exact Shapley values for tree models in polynomial time (Lundberg et al., 2020). For a neural network, SHAP values must be approximated by sampling (KernelSHAP) or by approximate back-propagation rules (DeepSHAP) (Lundberg & Lee, 2017). Exact explanations matter here, because the agent cites them as evidence.
+3. **Low cost on a CPU.** The exercise is about energy-efficient investigation. The forest trains in 0.97 s on a 10-core (12-thread) laptop CPU, the whole 8-model grid search takes 19 s, the model file is 428 KB, and one flow is classified in 3.9 ms. No GPU is needed.
+4. **Few preprocessing choices.** Trees need no feature scaling, and they are not affected by heavy-tailed byte counts or by capture points that count every packet twice. Balanced class weights handle the imbalance without synthetic data, avoiding the SMOTE leakage found in the authors' code.
+5. **Reproducible.** With a fixed seed and single-threaded prediction, the stored scores and the agent's live scores are byte-identical.
 
 The comparison with deep learning is argued, not measured: no neural network was trained. The measured comparison is between the random forest and a single decision tree, the model type used in the dataset paper (section 7.3).
 
@@ -305,8 +304,6 @@ The build writes two separate areas:
 
 - Abed Zadeh, F., Civciss, A., Ravihansa, V., Sandeepa, C., Liyanage, M. (2025). Descriptor: 5G Open Radio Access Network Multi-Modal Intrusion Detection Dataset (NetsLab-5GORAN-IDD). *IEEE Data Descriptions*, 2, 348–357. doi:10.1109/IEEEDATA.2025.3614167
 - Breiman, L. (2001). Random Forests. *Machine Learning*, 45(1), 5–32.
-- Grinsztajn, L., Oyallon, E., Varoquaux, G. (2022). Why do tree-based models still outperform deep learning on typical tabular data? *NeurIPS 2022, Datasets and Benchmarks Track*.
-- Shwartz-Ziv, R., Armon, A. (2022). Tabular data: Deep learning is not all you need. *Information Fusion*, 81, 84–90.
 - Lundberg, S. M., Lee, S.-I. (2017). A Unified Approach to Interpreting Model Predictions. *NeurIPS 2017*.
 - Lundberg, S. M., Erion, G., Chen, H., et al. (2020). From local explanations to global understanding with explainable AI for trees. *Nature Machine Intelligence*, 2, 56–67.
 - MITRE ATT&CK: T1499.001, T1046, T1110.001. <https://attack.mitre.org/>

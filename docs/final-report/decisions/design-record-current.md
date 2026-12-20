@@ -126,6 +126,45 @@ averages.
   - 24 minutes in total.
 - **Follow-up (Claude):** that compaction had dropped the rejection along with the conversation. Compaction now keeps the last message the model still has to act on (`test_the_message_the_model_must_still_act_on_survives_compaction`).
 
+### 2.12 First evaluation run stopped; how a turned-back answer is handled (user, on Claude's analysis)
+- **Run 1** (session 20261220T082210Z, commit 87ffc38, improved configuration, `--hw-mon` with RAPL): 11 of the 20
+  evaluation cases finished before the user stopped it; only 1 was completed. Claude read the traces (not the labels).
+  Raw files: `runs/eval-run1-investigations/`, `runs/eval-run1-chat/`.
+- **What failed (Claude's analysis):**
+  1. The model answered before every required tool had run, usually without `retrieve_knowledge` (all 11 cases):
+     the brief never said which tools were required.
+  2. It read "Missing tools: retrieve_knowledge" as "not available": its drafts then wrote *"No additional evidence
+     from retrieve_knowledge is available"*.
+  3. Each rejected draft stayed in the conversation (700–1,200 tokens) and the model copied it, up to 9 times.
+  4. Compaction never ran in those loops: the gap between `compact_at` (6,144 tokens) and "nearly full, answer now"
+     (6,816) is narrower than one draft, and a forced answer blocked compaction. Where compaction did run (002, 007),
+     the drafts were gone and the model called `retrieve_knowledge` at once.
+  5. Re-running a tool it already had counted as a repeat, and two repeats forced an answer that could only fail
+     (001, 003 stopped after 8 of 20 calls).
+  6. A redraft fixed the named error but emptied another section (002).
+  - Time: 78% of the 11 cases' time (8,608 of 11,052 s) went into answers that were turned back; tool selection
+    took about 90–290 s per case and the tools themselves milliseconds.
+- **What the assignment asks of validation (Claude, from the text):** a check of the final answer's traceability
+  (required tools completed, every cited evidence ID resolves), reported as two proportions; factual support is the
+  manual audit; accuracy comes from the labels. Turning answers back is the harness's own choice, so it is limited and
+  reported (F1), and the final validation is always computed on the final answer.
+- **Changes (user's decisions):**
+  - the brief names the tools an answer needs, once the category is known (not when to use them);
+  - a turned-back answer is not sent back: the model sees "Your answer (decision …, suspected class …) was not
+    accepted", what was wrong and how to fix it; the trace keeps the whole draft;
+  - the missing-tool message says the tools are available and which to call next; a citation error names the event ID
+    to add and points to `read_scratchpad`; an empty section says what to fill it with;
+  - one retry, reset when a new required tool succeeds; then a missing tool ends the investigation `incomplete`,
+    otherwise the model's own answer is kept, marked unverified (`structurally_valid: false`, status `incomplete`);
+  - a repeated call no longer forces an answer while the model has been told a required tool is missing;
+  - a nearly full context is compacted first; an answer is forced only if it is still full;
+  - prompt rule 8: two examples of what to do when an answer is not accepted (the user's request; there are still no
+    examples of when to use a tool);
+  - F1 recognises the new messages and no longer counts "Results you can cite" as a missing citation.
+- **Disclosure for the report:** these changes were made after reading run 1's traces on evaluation cases (no labels
+  were read). Run 1 is reported as the first evaluation run and what it taught, reproducible from commit 87ffc38; it
+  is not the controlled Part 4.2 comparison.
+
 ## 3. Claude's own view, for the report
 
 - **The harness gives the reliability, not the model.** The 1.7B model reads results well but:
@@ -136,6 +175,6 @@ averages.
 - **Structural validity is not correctness.** Q02's "10 flows" and Q16's verdict-less answer both passed validation. This is the reason for the manual audit and the unsupported-claim rate, and the report should show one of these examples.
 - **Single runs at temperature 0.7 are noisy.** Q02 took 78 s in one run and 134 s in another with the same 2 calls. Timing claims need repeated runs, or should be labelled as single runs.
 - **Open decisions:**
-  1. **Part 4.2 baseline and improved pair.** Thinking on versus off is impossible (2.2). Claude's candidate is the cached system prompt: each investigation in a fresh process versus all of them in one process. It is measurable (about 44 s of prompt evaluation saved per investigation) and does not change the model's input.
+  1. **Part 4.2 baseline and improved pair — decided (user, 2026-12-20):** the cached system prompt, on versus off: each investigation in a fresh process (`run.sh investigate`, baseline) versus all of them in one process (`run.sh chat`, improved), on the same first 3 evaluation questions, same code and hardware (cut from 5 for time, with a 900 s cap per investigation; user, 2026-12-20). One switch, so the comparison is reproducible from one commit. Run 1 against the fixed system (2.12) is reported separately, as a lesson, not as this comparison.
   2. **Context compaction (the user's proposal).** Its role is to be decided: a safety feature for long investigations, or the Part 4.2 improvement. Q16 used about 3,200 of 8,192 context tokens, so in the evaluation it may never trigger.
   3. **The final prompt.** The evaluation needs one: `prompt_experiment.txt` (active now) or `prompt.txt`.

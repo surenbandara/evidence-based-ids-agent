@@ -96,13 +96,23 @@ def reasoning_action(trace: list[dict]) -> dict:
     return r
 
 
-_REASONS = (("missing_tools", ("missing tools",)), ("value_mismatch", ("does not match", "differs from")),
-            ("missing_citation", ("cite", "cites")), ("malformed", ("not a json", "unknown action")))
+_REASONS = (("missing_tools", ("missing tools", "none yet from")), ("value_mismatch", ("does not match", "differs from")),
+            ("empty_section", ("definitive decision requires",)), ("missing_citation", ("cite", "cites")),
+            ("malformed", ("not a json", "unknown action")))
+
+
+def _what_was_wrong(error: str) -> str:
+    """The error part of a rejection, without its fixes and its list of citable results (every validation rejection
+    ends with "Results you can cite", which is not a reason)."""
+    low = error.lower()
+    for tail in (". to fix:", "results you can cite", "these tools are available"):
+        low = low.split(tail, 1)[0]
+    return low
 
 
 def answer_drafts(trace: list[dict]) -> dict:
     """F1 drafts: answers the model wrote, how many were turned back, and why (a draft may have several reasons)."""
-    d = {"drafts": 0, "accepted": 0, "rejected": 0, "reasons": {}}
+    d = {"drafts": 0, "accepted": 0, "kept_not_valid": 0, "rejected": 0, "reasons": {}}
     for e in trace:
         if e.get("type") != "event" or e.get("kind") != "model" or e.get("status") not in ("ok", "rejected"):
             continue
@@ -114,10 +124,11 @@ def answer_drafts(trace: list[dict]) -> dict:
             continue
         d["drafts"] += 1
         if e["status"] == "ok":
-            d["accepted"] += 1
+            # after two retries the model's last answer is kept and validation marks it not valid
+            d["kept_not_valid" if (e.get("summary") or {}).get("not_valid") else "accepted"] += 1
             continue
         d["rejected"] += 1
-        low = (e.get("error") or "").lower()
+        low = _what_was_wrong(e.get("error") or "")
         for reason, words in _REASONS:
             if any(w in low for w in words):
                 d["reasons"][reason] = d["reasons"].get(reason, 0) + 1

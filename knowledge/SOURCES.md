@@ -1,10 +1,10 @@
 # Knowledge corpus sources
 
 `knowledge/passages.jsonl` holds 34 verbatim excerpts (40–150 words each) cut from the sources below by
-`python -m agent.corpus` using the start/end markers in `knowledge/sources.json`. The agent searches these passages
-with BM25 (`search_knowledge`); it has no internet access at run time.
+`src/agent/corpus.py` (on branch `agent`) using the start/end markers in `knowledge/sources.json`. The system searches
+these passages with BM25 (`retrieve_knowledge`); it has no internet access at run time.
 
-Rebuild: `python -m agent.corpus --sources knowledge/sources.json --raw knowledge/raw --fetch --out knowledge/passages.jsonl`
+Rebuild (from a checkout of branch `agent`): `PYTHONPATH=src python -m agent.corpus --sources knowledge/sources.json --raw knowledge/raw --fetch --out knowledge/passages.jsonl`
 (`knowledge/raw/` is not committed; a page that changed since retrieval may need new markers).
 
 The ATT&CK techniques T1498.001, T1499.002, T1595.001 and T1110.003 are distractors: related but not our classes,

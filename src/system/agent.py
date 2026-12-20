@@ -126,6 +126,7 @@ FORCED = {  # why the model's next call may only answer, as the model is told
     "repeat": "You are repeating a call you already made: answer now from the evidence above, and say what is missing.",
 }
 _REPEATS = 2  # duplicate calls after which the model is taken to be stuck (it once repeated one call 10 times)
+_RETRIES = 1  # rejected answers in a row (no new required tool since) after which the next failing answer is final
 _MARGIN = 16  # tokens the chat template adds around each message (an estimate)
 _CONTEXT_MARGIN = 96  # room for message wrappers, budget notices and template estimation error
 _FINAL_RESERVE = 1024  # ordinary structured answer headroom, not the configured maximum
@@ -162,6 +163,15 @@ class Turn:
     validation: dict | None = None  # the validator's result (system.validator)
     report: str | None = None       # the readable report (system.report)
     resources: dict | None = None   # time, model and tool calls, tokens
+
+
+def _draft_summary(args) -> str:
+    """A rejected answer in a few words, so the model knows which answer the errors are about."""
+    a = args.get("assessment") if isinstance(args, dict) else None
+    if isinstance(a, dict):
+        return f"decision {a.get('decision')}, suspected class {a.get('suspected_class')}"
+    text = (args.get("answer") or "") if isinstance(args, dict) else ""
+    return f'"{text[:80]}"'
 
 
 class _Rejected(Exception):
@@ -366,6 +376,9 @@ class Agent:
                      "make a smaller call")
         else:
             error = f"you already made this call as {earlier.event_id}; its result is above, use it"
+            missing = self._missing_tools() if self._told_missing else []
+            if missing:  # the evaluation's model re-ran a tool it had instead of the one it was told it lacked
+                error += f". Not called yet: {', '.join(missing)}; call {missing[0]} next"
         return self.tracer.record("tool", action, "error", 0.0, arguments=call, error=error,
                                   to_model=lambda ev: self._send(_observation(ev)))
 
@@ -421,13 +434,18 @@ class Agent:
         left = lim.max_model_calls - self._calls
         budget = f"Budget: {left} of {lim.max_model_calls} model calls left; context {self._used} of {lim.n_ctx} tokens used."
         self._used += self.model.count_tokens(budget)
-        self._force = self._limit_reached(left) or ("repeat" if self._stuck and left > 0 else None)
+        # A repeat forces an answer, except while required tools are missing and the model was told so: that answer
+        # could only fail (cases 001 and 003 of the first evaluation run stopped after 8 of 20 calls this way).
+        repeat = self._stuck and left > 0 and not (self._told_missing and self._missing_tools())
+        self._force = self._limit_reached(left) or ("repeat" if repeat else None)
         return f"{text}\n{budget}" + (f"\n{FORCED[self._force]}" if self._force else "")
 
     def _should_compact(self) -> bool:
         """Compact when the context is fuller than compact_at, a tool result arrived since the last checkpoint, and
         the notes call still leaves two calls (an answer is never forced by compaction itself)."""
-        if self.compact_at is None or self._force or self._calls + 3 > self.limits.max_model_calls:
+        # A nearly full context compacts first; only another limit (or a context still full after it) forces an
+        # answer. Rejected drafts once jumped the context from below compact_at straight past "nearly full".
+        if self.compact_at is None or self._force not in (None, "context") or self._calls + 3 > self.limits.max_model_calls:
             return False
         done = sum(e.kind == "tool" and e.status == "ok" for e in self.tracer.turn_events())
         return done > self._compacted_tools and self._used > self.compact_at * self.limits.n_ctx
@@ -497,6 +515,12 @@ class Agent:
             return "context"
         return None
 
+    def _required_done(self) -> int:
+        """How many of the category's required tools have succeeded so far."""
+        if not self._category:
+            return 0
+        return len(CATEGORIES[self._category].required_tools) - len(self._missing_tools())
+
     def _missing_tools(self) -> list[str]:
         """The category's required tools that have not succeeded yet in this investigation."""
         done = set()
@@ -528,8 +552,17 @@ class Agent:
         a = args.get("assessment") or {}
         definitive = a.get("decision") in ("benign", "attack")
         if definitive and (missing or self._case is None):
-            raise _Rejected("A definitive investigation needs a real selected flow and all required evidence. "
-                            f"Missing tools: {', '.join(missing) or 'none'}. Gather evidence or use insufficient_evidence.")
+            # "Missing tools: X" was read as "X is not available" ("No additional evidence from retrieve_knowledge is
+            # available"), so the model resent its answer; this says the tools work and which one to call.
+            self._told_missing = bool(missing)
+            parts = []
+            if self._case is None:
+                parts.append("A definitive decision needs the selected flow from the flow table, and there is none")
+            if missing:
+                parts.append("A definitive decision needs a successful result from every required tool, and this "
+                             f"investigation has none yet from: {', '.join(missing)}. These tools are available: "
+                             f"call {missing[0]} next, then answer again")
+            raise _Rejected(". ".join(parts) + ". If a tool cannot give a result, answer insufficient_evidence.")
         status = "incomplete" if missing or self._case is None else "completed"
         events = [asdict(e) for e in self.tracer.turn_events()]
         response = build_response(self.tracer.investigation_id, self._case, self._category, status, args, events)
@@ -543,7 +576,8 @@ class Agent:
             shown = errors[:4]
             fixes = [h for h in (self._fix_hint(e) for e in shown) if h]
             raise _Rejected("Correct the evidence/answer before concluding: " + "; ".join(shown)
-                            + (". To fix: " + "; ".join(fixes) if fixes else "") + ". " + self._citable())
+                            + (". To fix: " + "; ".join(fixes) if fixes else "") + ". " + self._citable()
+                            + " read_scratchpad shows any of them again before you answer.")
 
     def _cited_results(self) -> dict[str, list]:
         """This investigation's successful results the answer may cite, by tool: event IDs of flow tools that cover
@@ -586,6 +620,17 @@ class Agent:
             eid, pids = results[KNOWLEDGE][-1]
             return (f'give {m.group(1)} source_citations [{{"evidence_id": "{eid}", "passage_id": one of '
                     f'{", ".join(pids)}}}] for a passage that supports it, or remove it')
+        m = re.match(r"definitive decision requires (observed_behaviour|scientific_justification)$", error)
+        if m and m.group(1) == "scientific_justification":
+            if not results.get(KNOWLEDGE):
+                return "call retrieve_knowledge, then fill assessment.scientific_justification with claims citing it"
+            eid, pids = results[KNOWLEDGE][-1]
+            return (f"fill assessment.scientific_justification with claims citing {eid} (source_citations with "
+                    f"passage_id one of {', '.join(pids)})")
+        if m:
+            ids = results.get(INSPECT)
+            return (f"fill assessment.observed_behaviour with claims citing {', '.join(ids)} (the inspect_traffic result)"
+                    if ids else "call inspect_traffic, then fill assessment.observed_behaviour with claims citing it")
         m = re.match(r"(\S+) cites no (\w+) result", error)
         if m and results.get(m.group(2)):
             return f"add {', '.join(results[m.group(2)])} to {m.group(1)}.evidence_ids"
@@ -698,6 +743,7 @@ class Agent:
         self.tracer.record_step("prepare", started, ms, system_prompt=state)
         self._start, self._calls, self._force, self._done, self._withheld = self.clock(), 0, None, {}, set()
         self._category, self._case, self._brief_due, self._guarded = category, case_id, False, False
+        self._told_missing, self._rejected_answers, self._progress = False, 0, 0
         self._read_rows = {}
         self._repeats, self._stuck = 0, False
         self._guided: set[str] = set()  # tools whose guide was read in this investigation
@@ -720,6 +766,8 @@ class Agent:
         while self._calls < lim.max_model_calls:
             if self._should_compact():
                 self._compact(messages)
+                if self._force == "context":
+                    self._force = self._limit_reached(lim.max_model_calls - self._calls)
             self._calls += 1
             forced = self._force
             started = now_iso()
@@ -761,6 +809,7 @@ class Agent:
             self._used = c.prompt_tokens + c.completion_tokens + _MARGIN
             messages.append({"role": "assistant", "content": c.content})
             tokens = {"prompt": c.prompt_tokens, "completion": c.completion_tokens}
+            action, args = None, None
             try:
                 action, args, named = _parse(c.content, name_category=self._category is None)
                 if forced and action != "answer":
@@ -770,12 +819,32 @@ class Agent:
                 if action == "answer":
                     self._guard(args, forced)
             except _Rejected as exc:
-                if forced and self._category is not None:
+                final = bool(forced)
+                if action == "answer":
+                    progress = self._required_done()
+                    if progress > self._progress:  # a new required tool succeeded: two more tries
+                        self._progress, self._rejected_answers = progress, 0
+                    self._rejected_answers += 1
+                    final = final or self._rejected_answers > _RETRIES
+                    if final and not (self._missing_tools() or self._case is None):
+                        # every required tool ran: the model's own answer stands, and validation marks it not valid
+                        self.tracer.record("model", "answer", "ok", c.seconds * 1000, tokens=tokens, result=c.content,
+                                           started_at=started,
+                                           summary={"retries": self._rejected_answers - 1, "not_valid": str(exc)})
+                        body = args
+                        break
+                if final and self._category is not None:
                     self.tracer.record("model", "action", "rejected", c.seconds * 1000, tokens=tokens,
                                        error=str(exc), result=c.content, started_at=started)
                     body, fallback = self._insufficient_body(str(exc)), True
                     break
-                retry = f"{exc} Reply with one JSON action: {', '.join(ACTIONS)}."
+                # The trace keeps the whole reply; the conversation does not: the model copied a rejected answer
+                # up to 9 times, and each one took 700-1,200 tokens of context.
+                messages[-1] = {"role": "assistant",
+                                "content": "(my answer, not accepted: see below)" if action == "answer"
+                                else "(my reply, not accepted: see below)"}
+                said = f"Your answer ({_draft_summary(args)}) was not accepted. " if action == "answer" else ""
+                retry = f"{said}{exc} Reply with one JSON action: {', '.join(ACTIONS)}."
                 ev = self.tracer.record("model", "action", "rejected", c.seconds * 1000, tokens=tokens,
                                         error=str(exc), result=c.content, started_at=started,
                                         to_model=lambda _ev: self._send(retry))

@@ -1,7 +1,14 @@
 # How to run
 
 Everything runs locally on the CPU. The language model is the open-weight Qwen3-1.7B (Q8_0 GGUF, Apache-2.0) through
-llama-cpp-python; no cloud model or service is used by the system. Tested on Ubuntu 22.04 with an Intel Core i7-1355U
+llama-cpp-python; no cloud model or service is used by the system.
+
+| Component | Source | Licence |
+|---|---|---|
+| Language model | Qwen3-1.7B-Q8_0.gguf from <https://huggingface.co/Qwen/Qwen3-1.7B-GGUF> (downloaded by `setup.sh`) | Apache-2.0 |
+| Dataset | NetsLab 5G-ORAN IDD, Kaggle `netslabdemo/netslab-5g-oran-idd`, <https://doi.org/10.34740/kaggle/ds/7416931> | CC BY 4.0 |
+| Knowledge passages | MITRE ATT&CK, IETF RFCs, Nmap and Zeek documentation: `knowledge/SOURCES.md` | per source, in that file |
+| Python packages | `requirements.txt` (ranges), `requirements-lock.txt` (the exact versions used for the reported runs) | per package | Tested on Ubuntu 22.04 with an Intel Core i7-1355U
 (6 threads used), 32 GB RAM (the model process peaks at about 3 GB), Python 3.10.12.
 
 ## 1. One-time setup
@@ -76,7 +83,7 @@ executing.
 | `prompt_path`, `guides_dir` | `src/system/prompt_experiment.txt`, `src/system/guides_experiment` | The system prompt and the tool guides |
 | `reply_format` | `plan` | Each reply has `reasoning`, `plan`, then the action |
 | `n_ctx`, `n_threads`, `seed`, `sampling` | 8192, 6, 42, temperature 0.7 | Model settings |
-| `max_model_calls`, `max_tokens`, `max_seconds` | 20, 12000, 3000 | Limits per question. Past a limit, the next reply may only be an answer. |
+| `max_model_calls`, `max_tokens`, `max_seconds` | 20, 12000, 900 | Limits per question. Past a limit, the next reply may only be an answer. |
 | `default_limit`, `query_seconds` | 10, 10 | Flows saved per query when no limit is given; query time limit |
 | `compact_at` | 0.75 | Compact the conversation once the context is 75% full; `null` turns it off |
 | `guide_first` | false | Experimental: offer a tool only after its guide was read (off) |
@@ -128,6 +135,10 @@ The two configurations differ in one thing only: whether the system prompt's sta
 .venv/bin/python -c "import json;[print(json.loads(l)['question']) for l in open('artifacts/evaluation/questions.jsonl').readlines()[:20]]" \
   | sudo ./run.sh chat --category full_investigation --hw-mon
 PYTHONPATH=src .venv/bin/python -m evaluation.score --name improved runs/investigations/INV-<chat session>-*
+
+# baseline, as reported: the first 3 questions, each in its own process (or run them one by one)
+head -3 artifacts/evaluation/questions.jsonl | .venv/bin/python -c "import json,sys;[print(json.loads(l)['question']) for l in sys.stdin]" \
+  | while IFS= read -r q; do sudo ./run.sh investigate --category full_investigation --hw-mon "$q" < /dev/null; done
 PYTHONPATH=src .venv/bin/python -m evaluation.score --compare artifacts/evaluator/scores-baseline.json \
                                                              artifacts/evaluator/scores-improved.json
 ```

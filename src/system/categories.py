@@ -3,8 +3,9 @@ answer it gives.
 
 The model names the category in its first reply (or the caller fixes it). The case is read from the question by the
 harness when explicitly given, or resolved from discovered flow IDs. The harness then sends the model a short
-brief: the case and what the answer holds. The required tools are not named in it: the model chooses its tools
-itself, and validation checks that they were used.
+brief: the case, what the answer holds and which tools must have given a result before it is accepted (not when to
+use them: the model chooses its tools itself). In the first evaluation run the brief did not name them, and the model
+answered before using every required tool. Validation checks that they were used.
 """
 import re
 from dataclasses import dataclass
@@ -66,7 +67,7 @@ def case_in(question: str) -> str | None:
 def brief(category: str, case_id: str | None, flows) -> str:
     """What the model is told once the category is known."""
     c = CATEGORIES[category]
-    lines = [f"Category: {category}."]  # not its required tools: the model chooses tools itself; validation checks them
+    lines = [f"Category: {category}."]
     if c.needs_case:
         if case_id is None:
             lines.append("Target flow: not yet selected. Discover a matching candidate, classify if needed, then query its real ID alone.")
@@ -77,5 +78,9 @@ def brief(category: str, case_id: str | None, flows) -> str:
                          "missing_evidence" + (" and decide insufficient_evidence." if category == "full_investigation"
                                                else "."))
     lines.append(f"Your answer holds: {c.answer}.")
+    if c.required_tools:
+        what = "A benign or attack decision is" if category == "full_investigation" else "Your answer is"
+        lines.append(f"{what} accepted only after each of these tools has given a successful result in this "
+                     f"investigation: {', '.join(c.required_tools)}.")
     lines.append("Cite original successful results in evidence_ids. Set source_citations to [] for non-knowledge claims; only cite actual retrieve_knowledge passages.")
     return "\n".join(lines)
