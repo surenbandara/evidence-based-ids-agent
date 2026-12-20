@@ -331,6 +331,10 @@ the system prompt cut its preparation by 71% and the energy by 8% per case, with
   5. After the runs: `python -m evaluation.score` (labels are read only here), `evaluation.audit_sheet`,
      `evaluation.faithfulness`, then `figures/make_results.py` and `build_pdf.py`.
   6. Any time: `./run.sh replay <session>.jsonl` reruns a saved investigation and reports any difference.
+  - I checked steps 1–3 from a fresh clone of the public repository (the start of the video). The detector, the flow
+    tables, the labels and the 21 questions came out byte-identical to mine, and all 408 tests passed. The check found
+    two setup bugs, which I fixed: `setup.sh` skipped the model download when the model was named by its exact file
+    name, and `requirements.txt` lacked `jsonschema`.
 - H. Raw results and resource logs: `results/evaluation/` (baseline, improved, diagnostic, runs 1 and 2, scores,
   audit sheet and `audit.json`).
 - I. Demonstration video: VIDEO-LINK (under 5 minutes).
