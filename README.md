@@ -1,5 +1,7 @@
 # Network flow investigation system (local, CPU only)
 
+**Report:** `docs/final-report/report.pdf` · **Demonstration video (4 min 34 s):** <https://youtu.be/lGueXl5YQ-k> · **How to run each script, in order:** `HOW_TO_RUN.md`, section 0
+
 A local open-weight LLM (Qwen3-1.7B, Q8_0 GGUF, through llama-cpp-python on the CPU) answers questions about network flows from the NetsLab 5G-ORAN IDD dataset, in the ReAct pattern (reasoning and plan → action → observation, repeated until it answers). It has five tools, plus `tool_guide`: **Step-by-step commands: [HOW_TO_RUN.md](HOW_TO_RUN.md). The report draft and its appendices: [docs/final-report/](docs/final-report/).**
 
 - `query_flows`: the model writes a SQL WHERE condition. The matching flows (up to `limit`, their columns only) are saved in the scratchpad under the call's event ID; the model gets back only `{"event_id", "total_matching", "saved"}` (`total_matching` counts every matching flow in the table; `saved` is at most `limit`), so flow data never fills its context.

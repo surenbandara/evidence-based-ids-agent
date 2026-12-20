@@ -337,7 +337,7 @@ the system prompt cut its preparation by 71% and the energy by 8% per case, with
     name, and `requirements.txt` lacked `jsonschema`.
 - H. Raw results and resource logs: `results/evaluation/` (baseline, improved, diagnostic, runs 1 and 2, scores,
   audit sheet and `audit.json`).
-- I. Demonstration video: VIDEO-LINK (under 5 minutes).
+- I. Demonstration video (4 min 34 s): <https://youtu.be/lGueXl5YQ-k>.
 - J. What I read, in order.
   1. The dataset descriptor (Abed Zadeh et al., 2025), to understand the O-RAN testbed and where the flow records come
      from, with the authors' notebooks (NetsLab-Demo, 2025). My notes: `docs/netslab-5goran-idd-architecture.md`.
