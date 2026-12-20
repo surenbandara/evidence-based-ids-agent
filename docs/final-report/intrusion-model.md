@@ -9,7 +9,7 @@ Longer background: [the data audit](../netslab-5goran-idd-data-audit.md), [the c
 ## 1. Summary
 
 - **Task:** classify one network flow (one Zeek connection record) as `benign`, `syn_flood`, `port_scan` or `ftp_bruteforce`, and return a score for each class.
-- **Data:** NetsLab-5GORAN-IDD, processed flow table `Network_Dataset.db` (1,723,817 rows). Radio telemetry is not used.
+- **Data:** NetsLab-5GORAN-IDD, processed flow table `Network_Dataset.db` (1,723,817 rows). Packets and radio telemetry are not used (why: `docs/netslab-5goran-idd-data-audit.md`, summary point 1).
 - **Model:** scikit-learn random forest: 100 trees, maximum depth 20, at least 5 samples per leaf, balanced class weights. It trains in 0.97 s on a CPU, the saved file is 428 KB, and it classifies one flow in 3.9 ms.
 - **Split:** leakage-limited. Copies of one connection always stay in the same split, and no (feature vector, class) pair appears in two splits.
 - **Test result (11,601 de-duplicated flows):** accuracy 0.9996, macro F1 0.9996, benign false-positive rate 0.0007. 5 flows are misclassified.

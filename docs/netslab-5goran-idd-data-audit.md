@@ -14,7 +14,7 @@ Background on the testbed and on where each file was captured is in [netslab-5go
 
 ## Summary
 
-1. **Use the network flows as the main data.** The radio telemetry confounds each class with the day it was recorded.
+1. **Use the network flows as the main data.** The radio telemetry confounds each class with the day it was recorded (section 5). The packets are published only as raw captures (about 98 GB with the radio logs, against 211 MB for the flow table), and the chosen attacks show in how whole connections behave, which a flow record summarises and a single packet does not. The full reasoning is in the report, Appendix N.
 2. **Many rows are exact duplicates** (up to 99.7% within a class). A random split puts copies of the same row in both training and test.
 3. **The same traffic appears to have been recorded at several capture points**, so many flows exist two or three times.
 4. **Labels describe the capture session, not the individual flow.** Every attack class contains background traffic (DNS, HTTPS to cloud hosts). In the `icmp` class, almost every row is background, because Zeek merges a whole ICMP flood into a few long flows.

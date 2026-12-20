@@ -16,8 +16,8 @@ worse than none.
 flow with real tools, cites the tool result behind every claim (checked by a deterministic validator), and reports
 its resource and energy cost, with one change that reduces that cost.
 
-**Data and classes.** The Zeek flow records of NetsLab-5GORAN-IDD (Abed Zadeh et al., 2025): benign traffic and three
-attacks, SYN flood (MITRE ATT&CK T1499.001), TCP port scan (T1046) and FTP password guessing (T1110.001).
+**Data and classes.** The Zeek flow records of NetsLab-5GORAN-IDD (Abed Zadeh et al., 2025), not its packets or radio
+telemetry (why: Appendix N): benign traffic and three attacks, SYN flood (MITRE ATT&CK T1499.001), TCP port scan (T1046) and FTP password guessing (T1110.001).
 
 ## 2. Scientific background
 **The O-RAN testbed.** O-RAN splits a 5G base station into radio, distributed and central units (O-RU, O-DU, O-CU).
@@ -414,3 +414,21 @@ the system prompt cut its preparation by 71% and the energy by 8% per case, with
     - What I did not do: I did not compare language models. `models.json` also names Qwen3-4B and LFM2.5-1.2B, and
       `setup.sh` can download them, but I did not run them on the evaluation. A larger model may reason better, at a
       cost in memory and time; trying Qwen3-4B is future work (Section 6).
+- N. Why the flow records, not the packets or the radio telemetry.
+  - **The three kinds of data** (Abed Zadeh et al., 2025): packets captured at the O-CU (about 28 million); Zeek flow
+    records built from them (1,723,817 flows, published as `Network_Dataset.db`); and radio telemetry that the O-DU
+    sends to the near-RT RIC (45,244 records, `Lower_Layer_Data.db`). I used the flow records.
+  - **Radio telemetry, not used.** Each class was recorded on different days: benign traffic mostly on 9–15 May 2025, the
+    attacks in their own sessions between 25 June and 1 July. Signal measures such as RSRP depend on where the device sat
+    that day, and the connection identifier (RNTI) names the session: all brute-force records share one RNTI. A
+    model on these records can learn the day or the session instead of the attack (data audit,
+    `docs/netslab-5goran-idd-data-audit.md`, section 5). It also has one record per device per second, so it cannot
+    point to the connection an analyst investigates.
+  - **Packets, not used.** The archive holds them only as raw captures, about 98 GB together with the raw radio logs,
+    against 211 MB for the flow table. The three attacks I chose show in how connections behave: half-open connections
+    for a SYN flood (RFC 4987), probes that are refused for a port scan (Nmap Reference Guide), repeated logins for
+    password guessing (MITRE T1110.001). A flow record summarises a connection; a single packet does not.
+  - **Flow records, used.** One record per connection, with the fields that describe these behaviours: Zeek's
+    connection state and history (for example `S0` and `REJ`), bytes and packets in each direction, and duration (Zeek
+    conn.log documentation). The detector's features, the agent's traffic observations and the knowledge passages
+    therefore describe the same fields, and each record is an event the agent can be asked to investigate.

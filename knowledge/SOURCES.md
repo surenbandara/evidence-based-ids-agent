@@ -27,4 +27,4 @@ so retrieval has to discriminate.
 | Nmap Reference Guide: Port Scanning Basics | Nmap Project | https://nmap.org/book/man-port-scanning-basics.html | 2026-12-14 | `4a27b9b5ede73404…` | Nmap Network Scanning (Gordon Lyon); short excerpts quoted verbatim with attribution | NMAP-03, NMAP-04, NMAP-05 |
 | Zeek documentation: base/protocols/conn/main.zeek (conn.log fields) | The Zeek Project | https://docs.zeek.org/en/master/scripts/base/protocols/conn/main.zeek.html | 2026-12-14 | `04d570dca9584559…` | Zeek documentation (BSD licence); excerpts quoted verbatim with attribution | ZEEK-01, ZEEK-02, ZEEK-03 |
 
-Reviewed by the author: (date)
+Reviewed by the author: 2026-12-17
