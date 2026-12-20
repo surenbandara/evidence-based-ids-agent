@@ -126,7 +126,7 @@ averages.
   - 24 minutes in total.
 - **Follow-up (Claude):** that compaction had dropped the rejection along with the conversation. Compaction now keeps the last message the model still has to act on (`test_the_message_the_model_must_still_act_on_survives_compaction`).
 
-### 2.12 First evaluation run stopped; how a turned-back answer is handled (user, on Claude's analysis)
+### 2.12 First evaluation run stopped; how a turned-back answer is handled (user, on Claude's analysis; replaced by 2.13)
 - **Run 1** (session 20261220T082210Z, commit 87ffc38, improved configuration, `--hw-mon` with RAPL): 11 of the 20
   evaluation cases finished before the user stopped it; only 1 was completed. Claude read the traces (not the labels).
   Raw files: `runs/eval-run1-investigations/`, `runs/eval-run1-chat/`.
@@ -175,6 +175,40 @@ averages.
 - **Evaluation database:** `system_db/flows.sqlite` stores its build time (`meta.created_at`), so its file hash changes
   on every build (run 1: `66f61d50…`). The export code and inputs are unchanged since run 1, and two fresh builds
   differ only in that row; the flows without it hash to `9259ee1f…` (sha256 of the SQL dump minus the `meta` rows).
+
+### 2.13 Second evaluation run stopped; answers are final (user, 2026-12-20)
+- **Run 2** (commit `dd1cf3a`, the 2.12 system; `runs/eval-run2-*`, not committed) was stopped by the user after 6
+  finished cases: all `incomplete`; 1,230 of 2,692 s (46%) in answers that were turned back. In 3 cases the model
+  answered before searching the knowledge base; in 3 every search ("SHAP", "model prediction", "SSL") matched no
+  passage, and the missing-tool message then said "none yet from: retrieve_knowledge… call retrieve_knowledge next",
+  which never said the search had found nothing (Claude's wording in 2.12: a bug). All 3 ended
+  `insufficient_evidence`.
+- **Decision (user):** do not turn answers back. The model's first answer is final; the validator checks it and the
+  report says whether the investigation is complete and what failed. The assignment allows "retry or declare the
+  investigation incomplete" (Part 2), and its validation step checks traceability (Part 3). The coaching of 2.12 is
+  removed: the missing-tool and fix-hint messages, the retry count, prompt rule 8's two examples, and the repeat
+  exception. A reply that is not a usable JSON action is still sent back, since no answer can be built from it.
+- **Prompt (user):** two rules, stated directly, without examples: 8, the answer is final; 9, every benign or attack
+  decision is justified against the knowledge base, so call `retrieve_knowledge` before answering and cite its
+  passages, above all for an attack; the collection holds security sources (MITRE ATT&CK, RFCs, Nmap, Zeek), not
+  material on the detector or SHAP, so search for the predicted attack and the observed behaviour, and search again
+  with other words if nothing comes back. The brief now says the required tools make an investigation complete,
+  not that an answer is accepted.
+- **Dev check 4** (development data, `runs/dev-check4-*`): rule 9 alone did not work. Case-000005 answered right after
+  `explain_prediction`, without a search. Case-000003 wrote `flow_id=case-000003` (no quotes) three times, SQLite read
+  it as a subtraction, the repeat forced an answer, and the model stated benign / syn_flood with no evidence (kept,
+  marked unverified, `incomplete`).
+- **Two more changes (user, on Claude's proposal):**
+  - after every result, before the budget line: "Still needed for a complete investigation: …" (with "(no passage
+    found yet)" after an empty search), or "Every required tool has given a result." This is information at the
+    moment the model decides, not a turned-back answer;
+  - a query error on a text column compared with a bare word adds "flow_id is text: write flow_id = 'case-000003'".
+- **Dev check 5** (`runs/dev-check5-*`): both cases used all five tools (the first time without a turned-back
+  answer); case-000003 fixed its unquoted query from the hint. Neither answer passed validation (claims citing the
+  wrong results), and both named suspected class syn_flood: on the benign case, and on the ftp case whose own
+  model_prediction says ftp_bruteforce. The model's weakness, reported, not fixed.
+- **Effect to report:** runs 1, 2 and the final run on the same cases and hardware: time per case, share of time in
+  turned-back answers, completed and valid answers (report Section 6, from the run files).
 
 ## 3. Claude's own view, for the report
 

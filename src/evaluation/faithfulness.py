@@ -6,8 +6,9 @@ the explanation and without gold labels, and graded rather than judged yes or no
 plausibility and support; these measures are the automatic, graded part, computed from the traces and the detector:
 
 - F1, answer to evidence: the validator checks that every cited event ID is a real result of the investigation and
-  that quoted predictions and TreeSHAP values match it; an answer that fails is turned back. answer_drafts() counts
-  how often the model's drafts were turned back, and why.
+  that quoted predictions and TreeSHAP values match it. In evaluation runs 1 and 2 an answer that failed was turned
+  back, and answer_drafts() counts how often and why; from run 3 the first answer is final (the user's decision), so
+  F1 is the validator's result on it (validation.json), and answer_drafts() finds one draft per investigation.
 - F2, reasoning to action (reasoning_action): does the reply's stated next step, in its plan and in the
   forward-looking sentences of its reasoning, name the action it actually took? This is a keyword heuristic.
 - F3, TreeSHAP to detector (erasure): local accuracy (base value + all SHAP values = the score; Lundberg et al., 2020),
@@ -111,7 +112,8 @@ def _what_was_wrong(error: str) -> str:
 
 
 def answer_drafts(trace: list[dict]) -> dict:
-    """F1 drafts: answers the model wrote, how many were turned back, and why (a draft may have several reasons)."""
+    """F1 drafts: answers the model wrote, how many were turned back, and why (a draft may have several reasons).
+    Answers were turned back only in evaluation runs 1 and 2."""
     d = {"drafts": 0, "accepted": 0, "kept_not_valid": 0, "rejected": 0, "reasons": {}}
     for e in trace:
         if e.get("type") != "event" or e.get("kind") != "model" or e.get("status") not in ("ok", "rejected"):
@@ -124,7 +126,7 @@ def answer_drafts(trace: list[dict]) -> dict:
             continue
         d["drafts"] += 1
         if e["status"] == "ok":
-            # after two retries the model's last answer is kept and validation marks it not valid
+            # run 2: after its retry the model's last answer was kept and validation marked it not valid
             d["kept_not_valid" if (e.get("summary") or {}).get("not_valid") else "accepted"] += 1
             continue
         d["rejected"] += 1

@@ -89,15 +89,15 @@ of them attacks) were derived from them with Zeek (Abed Zadeh et al., 2025).
   which forces the reply to start with `{`; the `reasoning` and `plan` fields take its place.
 - **System prompt** (`prompt_experiment.txt`). It explains event IDs, the scratchpad that keeps every result and the
   tool guides (instructions, not evidence); defines every database column and coded value; says what each tool does
-  and "if no result shows something, do not state it". It has no worked examples of an investigation and does not
-  say when to use a tool: the model plans its own tool use. Its only examples show what to do when an answer is turned
-  back (added after the first evaluation run, Section 5).
+  and "if no result shows something, do not state it". It has no examples and does not say when to use a tool: the
+  model plans its own tool use. Two rules were added after evaluation run 2: the answer is final, and every benign or
+  attack decision is justified against the knowledge base, which holds security sources (Section 6).
 - **Category.** Fixed to `full_investigation` by the harness for the evaluation: a probe of the model's first-reply
   probabilities showed that the 1.7B model cannot choose categories reliably (Section 5). With the first result, a
-  brief names the case, the answer's fields and the tools that must each have succeeded before an answer is accepted
-  (not when to use them).
+  brief names the case, the answer's fields and the tools that must each have succeeded for the investigation to be
+  complete (not when to use them).
 - **Limits.** 20 model calls and 900 s per investigation; the last call may only answer; two identical calls force
-  an answer, unless a required tool is still missing; a result too large for the remaining context is withheld.
+  an answer; a result too large for the remaining context is withheld.
 - **Compaction.** At 75% context use, one model call writes notes that must cite real event IDs, and the conversation
   is replaced by the question, the notes and a checkpoint in which Python lists the key numbers of every tool result,
   so no result can be invented. The last message still to act on is kept. A nearly full context is compacted
@@ -134,13 +134,17 @@ recommended response.
 - structural rules: the quoted prediction and SHAP values equal the tool outputs, and a SHAP claim also cites the
   inspection showing the same value.
 
-**When an answer fails.** The validator is the judge required by the assignment; turning answers back is our own
-coaching, so it is limited and counted (F1).
-- A failing answer is turned back with what to change: the tool to call next, or the exact event ID to cite (with
-  `read_scratchpad` to look again). The answer itself is not sent back, only a summary and the errors.
-- One retry, reset when a new required tool succeeds. Then a missing tool ends the investigation `incomplete`
-  (an `insufficient_evidence` answer); otherwise the model's own answer is kept, marked unverified and `incomplete`.
-- If a limit forces an answer that fails, the same rule applies.
+**When an answer fails.** The validator is the judge the assignment requires (Part 3), and the model's first
+answer is final: it is not turned back. The assignment allows a failed requirement to "retry or declare the
+investigation incomplete" (Part 2); we declare it.
+- A decision made before every required tool succeeded, or an answer that fails validation, makes the investigation
+  `incomplete`. The answer is kept for the audit, marked unverified, and the report lists what failed.
+- After every result the model is told which required tools a complete investigation still needs: information
+  when it decides, not a rejection. A query error on an unquoted text value says how to quote it.
+- Only a reply that is not a usable JSON action is sent back. If a limit forces an answer and the reply is not
+  one, the answer is `insufficient_evidence`.
+- Runs 1 and 2 turned failing answers back with what to fix. It cost most of their time and no case became valid
+  (Section 6), so it was removed.
 - Validation shows traceability, not truth: `factual_review` is always `not_evaluated`.
 
 ### 3.6 Evaluation design
@@ -164,8 +168,8 @@ coaching, so it is limited and counted (F1).
 evidence-removal experiment.
 
 ### 3.7 Faithfulness and support measures
-- **F1, answer to evidence.** The validator's checks. In addition, the share of answer drafts turned back and why:
-  missing tools, mismatched values, missing citations.
+- **F1, answer to evidence.** The validator's checks on the final answer: the share that passes, and why the others
+  fail (missing tools, mismatched values, missing citations). For runs 1 and 2, also the drafts turned back.
 - **F2, reasoning to action.** Whether a reply's plan and the forward-looking sentences of its reasoning name the
   action it then takes. This is a graded, automatic, keyword-based measure of whether the stated reasoning reflects
   what the agent did (Jacovi & Goldberg, 2020).
@@ -283,17 +287,17 @@ following.
 - **Stated reasoning can diverge from action.**
   - One reply reasoned "the next step is to retrieve security knowledge" and then answered.
   - F2 detects such divergence automatically.
-- **Actionable rejections matter.**
-  - A correct draft was turned back with "cite inspection confirming the same observed feature value". The model
-    resent it unchanged until its context ran out.
-  - Naming the exact event IDs to cite was needed.
-
 - **The first evaluation run failed on paperwork, not on reading.** 10 of its 11 finished cases ended
   `incomplete`. The model answered before using every required tool (it had not been told they were required), read
   "Missing tools: retrieve_knowledge" as "not available", and copied its own rejected answers, up to 9 times; 78% of
   the time went into answers that were turned back. The changes of Section 3.5 followed. They were made after reading
   those traces (not the labels) on evaluation cases, which we disclose; the run is reproducible from its recorded
   commit.
+- **Coaching the answer did not pay.** The second run, with those changes, was stopped after 6 finished cases: all
+  `incomplete`, 46% of the time in answers that were turned back. In 3 cases the model answered before searching
+  the knowledge base, and in 3 every search ("SHAP", "model prediction") matched no passage, since the collection
+  holds security sources. Answers became final (Section 3.5), and the prompt now says that every benign or attack
+  decision is justified against the knowledge base and what the knowledge base holds.
 
 **Limitations.**
 - **The detector:** tool artefacts, one flow at a time, no timestamps or identities, uncalibrated scores.

@@ -4,6 +4,7 @@ and up to `limit` of them, each with its columns only (inspect_traffic adds mean
 The database is opened read-only and an authorizer allows nothing but reading the `flows` table, so the model cannot
 change data or read the meta table. A query running longer than query_seconds is stopped.
 """
+import re
 import sqlite3
 import time
 from pathlib import Path
@@ -19,6 +20,21 @@ TOOL_NAME = "query_flows"
 # ("near "WHERE": syntax error") never said what was wrong.
 WHERE_HELP = ("where takes only the condition that comes after WHERE: no SELECT, no WHERE keyword, no '*'; "
               "use the flows columns listed in the system prompt")
+
+
+# Dev check 4: the model wrote flow_id=case-000003 three times; SQLite read it as case minus 000003, and the error
+# never said that a text value needs quotes.
+_COMPARED = re.compile(r"\b([a-z_]+)\s*(!=|<>|=|\blike\b)\s*([a-z][\w.\-]*)", re.IGNORECASE)
+_SQL_WORDS = {"null", "true", "false", "not"}
+
+
+def _quoting_hint(where: str) -> str:
+    """' <column> is text: write <column> = '<value>'.' for the first column compared with a bare word, else ''."""
+    text = {c for c, kind in COLUMNS.items() if kind.startswith("TEXT")}
+    for column, op, value in _COMPARED.findall(where):
+        if column.lower() in text and value.lower() not in COLUMNS and value.lower() not in _SQL_WORDS:
+            return f" {column} is text: write {column} {op} '{value}'."
+    return ""
 
 
 class QueryError(ValueError):
@@ -56,9 +72,9 @@ class FlowQuery:
         except sqlite3.OperationalError as exc:
             if "interrupted" in str(exc):
                 raise QueryError(f"the query ran longer than {self.query_seconds:g} s and was stopped") from exc
-            raise QueryError(f"SQL error: {exc}. {WHERE_HELP}") from exc
+            raise QueryError(f"SQL error: {exc}.{_quoting_hint(where)} {WHERE_HELP}") from exc
         except sqlite3.Error as exc:
-            raise QueryError(f"SQL error: {exc}. {WHERE_HELP}") from exc
+            raise QueryError(f"SQL error: {exc}.{_quoting_hint(where)} {WHERE_HELP}") from exc
         finally:
             self.db.set_progress_handler(None, 0)
 

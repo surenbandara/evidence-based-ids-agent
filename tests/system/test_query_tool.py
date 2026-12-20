@@ -103,3 +103,13 @@ def test_a_sql_error_says_what_where_takes(tool, where):
     with pytest.raises(QueryError, match=r"^SQL error: .*where takes only the condition that comes after WHERE: "
                                          r"no SELECT, no WHERE keyword, no '\*'"):
         tool.run(where)
+
+
+def test_an_unquoted_text_value_gets_a_quoting_hint(flow_db):
+    """Dev check 4: the model wrote flow_id=case-000003 three times; SQLite read it as case minus 000003 and the
+    error never said that text needs quotes."""
+    q = FlowQuery(flow_db, 2.0)
+    with pytest.raises(QueryError, match=r"flow_id is text: write flow_id = 'case-000101'"):
+        q.run("flow_id=case-000101")
+    with pytest.raises(QueryError, match=r"service is text: write service = 'ftp'"):
+        q.run("service = ftp")

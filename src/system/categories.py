@@ -3,7 +3,7 @@ answer it gives.
 
 The model names the category in its first reply (or the caller fixes it). The case is read from the question by the
 harness when explicitly given, or resolved from discovered flow IDs. The harness then sends the model a short
-brief: the case, what the answer holds and which tools must have given a result before it is accepted (not when to
+brief: the case, what the answer holds and which tools must have given a result for it to be complete (not when to
 use them: the model chooses its tools itself). In the first evaluation run the brief did not name them, and the model
 answered before using every required tool. Validation checks that they were used.
 """
@@ -80,7 +80,8 @@ def brief(category: str, case_id: str | None, flows) -> str:
     lines.append(f"Your answer holds: {c.answer}.")
     if c.required_tools:
         what = "A benign or attack decision is" if category == "full_investigation" else "Your answer is"
-        lines.append(f"{what} accepted only after each of these tools has given a successful result in this "
-                     f"investigation: {', '.join(c.required_tools)}.")
+        lines.append(f"{what} complete only if each of these tools has given a successful result in this "
+                     f"investigation: {', '.join(c.required_tools)}; otherwise the investigation is reported "
+                     "incomplete.")
     lines.append("Cite original successful results in evidence_ids. Set source_citations to [] for non-knowledge claims; only cite actual retrieve_knowledge passages.")
     return "\n".join(lines)

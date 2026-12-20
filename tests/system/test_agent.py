@@ -320,7 +320,7 @@ def test_tool_guide_sends_the_guide_of_a_tool(make_agent):
     # labelled as instructions: the model once read a guide as a query result ("up to 5 flows matching")
     assert ev.sent_to_model.startswith(
         "EV-0002 guide to explain_prediction. Instructions only: explain_prediction has not run, and no flows "
-        f"were read.\n{text}\nBudget: ")
+        f"were read.\n{text}\nStill needed for a complete investigation: query_flows.\nBudget: ")
     assert agent.scratchpad.describe() == []
 
 
@@ -653,21 +653,7 @@ def test_status_is_incomplete_when_a_required_tool_never_succeeded(make_agent):
     assert turn.validation["tool_validation"]["missing_tools"] == ["query_flows"]
 
 
-def test_the_guard_turns_back_an_attack_decision_without_its_evidence_every_time(make_agent):
-    replies = [query("flow_id = 'case-000101'"), detect("EV-0002"),
-               assessment("attack", detector="EV-0004"),       # turned back: evidence missing
-               assessment("attack", detector="EV-0004")]       # its one retry: the fallback answer replaces it
-    agent, model, _ = make_agent(replies, category="full_investigation", max_model_calls=5)
-    turn = agent.ask("Investigate case-000101.")
-    assert [e.status for e in turn.events if e.kind == "model"] == ["ok", "ok", "rejected", "rejected"]
-    assert turn.events[4].error == ("A definitive decision needs a successful result from every required tool, and "
-                                    "this investigation has none yet from: inspect_traffic, explain_prediction, "
-                                    "retrieve_knowledge. These tools are available: call inspect_traffic next, then "
-                                    "answer again. If a tool cannot give a result, answer insufficient_evidence.")
-    assert turn.status == "incomplete" and turn.response["assessment"]["decision"] == "insufficient_evidence"
-
-
-def test_the_guard_lets_insufficient_evidence_through(make_agent):
+def test_an_insufficient_evidence_answer_is_kept_and_incomplete(make_agent):
     agent, _, _ = make_agent([query("flow_id = 'case-000101'"),
                               assessment("insufficient_evidence", suspected=None)],
                              category="full_investigation")
@@ -808,19 +794,30 @@ def test_the_agent_asks_for_its_reply_format(tmp_path, flow_db, knowledge_file):
     assert "reasoning" in model.calls[1]["schema"]["oneOf"][0]["properties"]
 
 
-def test_the_experiment_prompt_explains_columns_and_tools_and_its_only_examples_are_recoveries():
-    """No examples of investigating (an experiment); after the first evaluation run (the model resent rejected
-    answers), two examples show what to do when an answer is not accepted."""
+def test_the_experiment_prompt_explains_columns_and_tools_and_has_no_examples():
+    """No examples of investigating (an experiment). The two recovery examples added after run 1 went with the answer
+    coaching (removed after run 2)."""
     from system.config import ROOT
     text = (ROOT / "src" / "system" / "prompt_experiment.txt").read_text()
-    lines = text.splitlines()
-    assert [x for x in lines if "example" in x.lower()] == [x for x in lines if x.startswith("8. The system checks")]
-    assert "e.g." not in text
-    replies = [i for i, x in enumerate(lines) if x.startswith("Reply: ")]
-    assert len(replies) == 2 and all(lines[i - 1].startswith("System: Your answer (") for i in replies)
+    assert "example" not in text.lower() and "e.g." not in text
+    assert not [x for x in text.splitlines() if x.startswith(("Reply: ", "System: "))]
     for word in ("reasoning", "plan", "conn_state", "history", "src_bytes", "query_flows", "run_detector",
                  "explain_prediction", "Do not guess"):
         assert word in text, word
+
+
+def test_the_experiment_prompt_says_the_answer_is_final_and_decisions_rest_on_the_knowledge_base():
+    """Run 2 (6 finished cases): in 3 the model answered before retrieve_knowledge, and in 3 every search (e.g. "SHAP",
+    "model prediction") matched no passage: the knowledge base holds security sources."""
+    from system.config import ROOT
+    lines = (ROOT / "src" / "system" / "prompt_experiment.txt").read_text().splitlines()
+    final = next(x for x in lines if x.startswith("8. "))
+    assert "Your answer is final" in final and "does not send it back" in final
+    knowledge = next(x for x in lines if x.startswith("9. "))
+    for phrase in ("Justify every benign or attack decision against the knowledge base",
+                   "always call retrieve_knowledge before you answer", "above all when the evidence points to an attack",
+                   "not about the detector or SHAP", "search again with other such words"):
+        assert phrase in knowledge, phrase
 
 
 def test_the_experiment_prompt_explains_how_the_system_works_not_when_to_use_tools():
@@ -925,38 +922,3 @@ def test_the_experiment_prompt_says_what_each_kind_of_question_is():
         assert phrase in lines, phrase
 
 
-def _full_replies(first_answer):
-    return [query("flow_id = 'case-000101'"), inspect("EV-0002"), detect("EV-0002"), explain("EV-0002", "EV-0006"),
-            knowledge(["SYN flood"]), first_answer,
-            assessment(detector="EV-0006", inspect="EV-0004", explain="EV-0008", knowledge="EV-0010")]
-
-
-def _edited(change):
-    reply = json.loads(assessment(detector="EV-0006", inspect="EV-0004", explain="EV-0008", knowledge="EV-0010"))
-    change(reply["args"]["assessment"])
-    return json.dumps(reply)
-
-
-def test_a_rejection_names_the_inspection_event_a_treeshap_claim_must_cite(make_agent):
-    """Q16: the rejection said "cite inspection confirming the same observed feature value" without saying which
-    event; the model sent the same answer again and ran out of context."""
-    first_answer = _edited(lambda a: a["model_explanation"][0].update(evidence_ids=["EV-0008"]))
-    agent, model, _ = make_agent(_full_replies(first_answer), category="full_investigation", max_model_calls=8)
-    turn = agent.ask("Investigate case-000101.")
-    rejected = next(e for e in turn.events if e.status == "rejected")
-    assert "model_explanation[0]: cite inspection confirming the same observed feature value" in rejected.error
-    assert ("To fix: add EV-0004 (the inspect_traffic result for case-000101) to model_explanation[0].evidence_ids"
-            in rejected.error)
-    assert "Results you can cite: " in rejected.error and "inspect_traffic EV-0004" in rejected.error
-    assert turn.status == "completed"
-
-
-def test_a_rejection_names_the_retrieval_and_passages_a_justification_can_cite(make_agent):
-    first_answer = _edited(lambda a: a["scientific_justification"][0].update(source_citations=[]))
-    agent, _, _ = make_agent(_full_replies(first_answer), category="full_investigation", max_model_calls=8)
-    turn = agent.ask("Investigate case-000101.")
-    error = next(e for e in turn.events if e.status == "rejected").error
-    assert "assessment.scientific_justification[0] cites no passage" in error
-    assert ('give assessment.scientific_justification[0] source_citations [{"evidence_id": "EV-0010", "passage_id": '
-            'one of TINY-SYN-01') in error and "or remove it" in error
-    assert turn.status == "completed"
