@@ -382,6 +382,9 @@ The answer keeps observations, predictions, attributions and the scientific just
   justifications without an on-topic passage. I reviewed and approved the sheet (`results/evaluation/audit-sheet.md`).
 - **Measurement notes:** I ran the test suite during improved cases 1 and 2, and the screen recorder ran during
   baseline case 1 (19 s of CPU in 6 minutes).
+- **What I could not finish:** no investigation passes every validation check, and the Part 4.2 baseline is already
+  optimised: I improved the system along the way without freezing an early version, so the comparison measures only
+  the prompt cache. The plans for both are in the report's section 6.
 
 ---
 

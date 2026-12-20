@@ -138,8 +138,8 @@ traceability, not truth.
 ## 4. Results
 
 ### 4.1 Detector
-On the de-duplicated test set (11,601 flows): accuracy 0.9996, macro F1 0.9996, benign false-positive rate 0.0007; a
-29-node single tree reaches 0.9995. The strongest feature, client bytes per packet, is fixed by the attack tools: 40
+On the de-duplicated test set (11,601 flows): accuracy 0.9996, macro F1 0.9996, benign false-positive rate 0.0007. A
+decision tree, the model the dataset paper reports (Abed Zadeh et al., 2025), reaches 0.9995 with 29 nodes. The strongest feature, client bytes per packet, is fixed by the attack tools: 40
 bytes for a bare SYN, 44 for a scan probe with one TCP option (RFC 791; RFC 9293). The detector separates tools more
 than behaviours, so its verdict must be checked against the traffic. Training takes 0.97 s, prediction 3.9 ms a flow.
 
@@ -159,8 +159,6 @@ than behaviours, so its verdict must be checked against the traffic. Training ta
   wrong detector (a benign flow scored SYN flood 0.65; the port-6969 FTP case scored port scan 0.98). Twice it
   overrode an unsure one: it called an attack where the detector said benign 0.52, but named SYN flood, not port
   scan; and it moved away from a correct SYN-flood score of 0.66.
-- **Confusion** (true → decided): benign 7 → benign, 1 → SYN flood; SYN flood 3 right, 1 → port scan; port scan 3
-  right, 1 → SYN flood; FTP 3 right, 1 → port scan.
 - **Why none is verified.** In 17 of 20 the SHAP entries did not also cite the inspection that shows the same value,
   which the brief asks for; only one case would pass without that rule. Other failures: a passage cited under the
   wrong event ID (8 cases), a justification without a passage (9), a required tool missing (3).
@@ -220,9 +218,8 @@ decision, which the detector and the traffic still supported.
   the cost, not the result.
 - **Where the saving comes from:** the prompt preparation of every case after the first. Over the 20 cases of the
   improved run the prompt was prepared once (33 s) instead of 20 times: about 12 minutes saved, 9% of the 2.2 hours.
-- **Measurement notes:** the screen recorder ran during baseline case 1 (19 s of CPU in 6 minutes), and I ran the test
-  suite during improved cases 1 and 2. Both would slow the run they touched; the cached case 1 still took as long as
-  the uncached one (336 s against 334 s), as both prepare the prompt.
+- **Measurement notes:** the screen recorder ran during baseline case 1 (19 s of CPU in 6 minutes) and the test suite
+  during improved cases 1 and 2.
 
 ## 5. Discussion
 
@@ -242,7 +239,6 @@ decision, which the detector and the traffic still supported.
 |---|---|---|
 | Answers are final: the validator reports instead of turning answers back (after run 2) | Run 1 spent 79% of its time on turned-back answers and ended 10 of its 11 finished cases `insufficient_evidence` | mean time 940 → 454 → 297 s; decisions right 0 → 2 → 6 of 6 |
 | After every tool result, name the required tools still needed (after a development check) | The model answered before searching the knowledge base | all required tools used 1 → 3 → 6 of 6 |
-| Query errors say how to quote a text value | Three unquoted queries in a row ended in a forced answer | no repeated quoting errors in the next check |
 | Cache the system prompt (Part 4.2) | 38 s to prepare it for every case | 0 s after the first case; −7.8% energy |
 
 - **Incomplete is not wrong, and valid is not correct.** The final run decided 16 of 20 right, yet none passed every
@@ -263,17 +259,30 @@ decision, which the detector and the traffic still supported.
 - **One seed:** each case ran once at temperature 0.7 with seed 42; another seed can give another answer.
 - **F2** is a keyword heuristic.
 - **The audit:** my rules check numbers and sources, not interpretations, and I am the only auditor.
-- **The comparison:** 3 cases and one run each; the test suite and the screen recorder ran during some cases.
+- **The comparison:** 3 cases and one run each, against a baseline that was already optimised (Section 6).
 - **Reused cases:** I read traces of evaluation runs 1 and 2 (not labels) before changing the system, so the final run
   is not fully independent of these cases.
 
-## 6. Conclusion
-I built an agent that investigates a network flow with five tools on a laptop CPU and records every step as
-evidence. On 20 held-out cases its decision was right 16 times, every error on a hard case, but no answer passed every
-validation check: the 1.7B model decides well and cites badly, and the validator reports this instead of hiding it.
-Caching the system prompt cut its preparation by 71% and the energy by 8% per case, with identical answers. Next, I
-would require alternatives when the detector is unsure, search the knowledge base with the detector's class rather
-than the model's words, and try a larger model for the citation rules.
+## 6. Current status, future work and conclusion
+**Current status.** The agent runs end to end on a laptop CPU: five tools, a trace of every step, a validator, replay
+and hardware measurement. On 20 held-out cases its decision was right 16 times. Two things are not where I wanted them:
+- **Validation:** I did not manage to make investigations pass every check; all 20 are reported incomplete.
+- **The baseline:** I optimised the system along the way (short observations, the scratchpad, compaction, prompt
+  changes) without freezing an early version as a baseline. The Part 4.2 baseline therefore already has all of these,
+  and the comparison measures only the last change, the prompt cache. The early versions remain in the git history.
+
+**Future work I planned but did not have time for.**
+- Let the harness add the evidence IDs the rules require (the inspection beside a SHAP value, the retrieval beside a
+  passage) or enforce them in the grammar, and raise the text limits, so that answers can pass validation.
+- Search the knowledge base with the detector's class and the observed behaviour, not the model's own words, and add
+  O-RAN material.
+- Require alternatives and a higher uncertainty when the detector's top score is below 0.9.
+- Rerun an early version from the git history under the Part 4.2 protocol, on more cases and seeds, for a full
+  before-and-after comparison; try a larger model; have a second person audit the interpretations.
+
+**Conclusion.** A 1.7B model on a CPU can read the evidence well enough to decide 16 of 20 cases right, every error
+on a hard case, but it does not follow the citation rules; the validator reports this instead of hiding it. Caching
+the system prompt cut its preparation by 71% and the energy by 8% per case, with identical answers.
 
 ## References
 - Abed Zadeh, F., Civciss, A., Ravihansa, V., Sandeepa, C., Liyanage, M. (2025). Descriptor: 5G Open Radio Access
@@ -311,9 +320,15 @@ than the model's words, and try a larger model for the citation rules.
 - H. Raw results and resource logs: `results/evaluation/` (baseline, improved, diagnostic, runs 1 and 2, scores,
   audit sheet and `audit.json`).
 - I. Demonstration video: VIDEO-LINK (under 5 minutes).
-- J. What I read. First the dataset descriptor, to understand the O-RAN testbed and where the flow records
-  come from (Abed Zadeh et al., 2025), with the authors' notebooks (NetsLab-Demo, 2025). Then the papers behind each
-  method: Breiman (2001) for the detector; Lundberg and Lee (2017) and Lundberg et al. (2020) for SHAP and TreeSHAP;
-  Yao et al. (2023) for the agent loop; Jacovi and Goldberg (2020) for judging faithfulness. Then the assignment's
-  suggested starting points: MITRE ATT&CK T1046 and the related techniques, and CodeCarbon's methodology. Notes on
-  the architecture: `docs/netslab-5goran-idd-architecture.md`.
+- J. What I read, in order.
+  1. The dataset descriptor (Abed Zadeh et al., 2025), to understand the O-RAN testbed and where the flow records come
+     from, with the authors' notebooks (NetsLab-Demo, 2025). My notes: `docs/netslab-5goran-idd-architecture.md`.
+  2. For the detector: Random Forests (Breiman, 2001), and the model the descriptor uses for its comparison, a
+     decision tree (its Table IX), which I measured against the forest.
+  3. The SHAP paper (Lundberg & Lee, 2017), then the TreeSHAP paper (Lundberg et al., 2020), for exact explanations of
+     the forest.
+  4. ReAct (Yao et al., 2023), for the reason-act-observe loop of the agent.
+  5. Towards Faithfully Interpretable NLP Systems (Jacovi & Goldberg, 2020), for how to judge the justifications, and
+     through it ERASER (DeYoung et al., 2020).
+  6. The sources the assignment points to: MITRE ATT&CK (T1046 and related techniques), the RFCs, the Nmap and Zeek
+     documentation, and CodeCarbon's methodology.
