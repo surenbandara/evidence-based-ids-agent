@@ -132,7 +132,7 @@ traceability, not truth.
 - **Improved:** one process; the prompt's key-value cache is evaluated once and restored before each question.
 - **Controls:** the same input, settings and evidence rules; only the process boundary differs. The improved
   configuration ran all 20 cases, the baseline the first 3 questions, and I compare them on those 3.
-- **Hardware:** Intel Core i7-1355U laptop CPU, no GPU, 32 GB RAM, Ubuntu 22.04.
+- **Hardware:** Intel Core i7-1355U laptop CPU, no GPU, 32 GB RAM, Ubuntu 22.04 (all versions: Appendix K).
 - **Measured per investigation,** from model preparation to the written report: latency, tokens, calls, peak memory
   and energy. CPU energy is read from Intel RAPL as root (CodeCarbon, n.d.); RAM energy is modelled; the display,
   disk, network and model loading are outside the boundary.
@@ -301,7 +301,8 @@ the system prompt cut its preparation by 71% and the energy by 8% per case, with
   explainable AI for trees. *Nature Machine Intelligence*, 2, 56–67. (Preprint: arXiv:1905.04610, 2019.)
 - NetsLab-Demo (2025). Netslab-5G-ORAN-IDD analysis notebooks.
   <https://github.com/NetsLab-Demo/NetsLab-Demo-Netslab-5G-ORAN-IDD>
-- MITRE ATT&CK: T1046, T1110.001, T1499.001 (retrieved 2026-12-14). <https://attack.mitre.org/>
+- MITRE ATT&CK: T1046, T1110.001, T1110.003, T1498.001, T1499.001, T1499.002, T1595.001 (retrieved 2026-12-14).
+  <https://attack.mitre.org/>
 - Nmap Project (G. Lyon). Nmap Reference Guide: Port Scanning Basics; Port Scanning Techniques.
 - Qwen Team (2025). Qwen3 Technical Report. arXiv:2505.09388.
 - RFC 791 (Internet Protocol), RFC 959 (FTP), RFC 4987 (TCP SYN Flooding Attacks and Common Mitigations), RFC 9293
@@ -334,3 +335,18 @@ the system prompt cut its preparation by 71% and the energy by 8% per case, with
      through it ERASER (DeYoung et al., 2020).
   6. The sources the assignment points to: MITRE ATT&CK (T1046 and related techniques), the RFCs, the Nmap and Zeek
      documentation, and CodeCarbon's methodology.
+- K. Environment, model, data and sources.
+  - **Machine:** Intel Core i7-1355U (10 cores, 12 threads), 32 GB RAM (31 GiB usable), no GPU; Ubuntu 22.04.5 LTS,
+    Linux 6.8.0-149-generic; Python 3.10.12. Each run records its power source and CPU governor in
+    `hardware/summary.json`.
+  - **Model:** Qwen3-1.7B, file `Qwen3-1.7B-Q8_0.gguf` from <https://huggingface.co/Qwen/Qwen3-1.7B-GGUF> (Apache-2.0;
+    Qwen Team, 2025), named in `models.json` and downloaded by `setup.sh`; run locally by llama-cpp-python 0.3.38 on 6
+    CPU threads, with no network service.
+  - **Libraries:** scikit-learn 1.7.2, shap 0.49.1, numpy 2.2.6, pandas 2.3.3, codecarbon 3.3.3, psutil 7.2.2; every
+    version is pinned in `requirements-lock.txt`.
+  - **Data:** NetsLab-5GORAN-IDD (Abed Zadeh et al., 2025), <https://www.kaggle.com/datasets/netslabdemo/netslab-5g-oran-idd>,
+    file `Network_Dataset.db` (1,723,817 flows), SHA-256 `0983276132a7f0a6…` (checked by `setup.sh`), CC BY 4.0.
+  - **Knowledge sources:** 34 verbatim passages from MITRE ATT&CK (seven techniques, above), IETF RFCs 791, 959, 4987
+    and 9293, the Nmap Reference Guide (two pages) and the Zeek conn.log documentation, retrieved 2026-12-14; each
+    source's URL, licence and SHA-256 are in `knowledge/SOURCES.md`.
+  - **Code:** MIT licence, <https://github.com/surenbandara/evidence-based-ids-agent>.
