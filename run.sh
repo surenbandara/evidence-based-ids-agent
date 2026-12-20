@@ -7,6 +7,7 @@
 #                                                   validation.json, report.md, trace.json and investigation.json
 #                                                   in runs/investigations/<investigation ID>/. Without --category
 #                                                   the model names the category; without --case the question does
+#            [--diagnostic no-knowledge]           a labelled evidence-removal run: retrieve_knowledge finds nothing
 #   ./run.sh chat [--config configs/system.json]   the same in a loop: each question is its own investigation
 #            [--category C]                         (the session log is runs/chat/<session>.jsonl)
 #                                                   Limits per question, for both (default: configs/system.json):

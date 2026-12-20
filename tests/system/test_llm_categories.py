@@ -26,7 +26,7 @@ QUESTIONS = [
 def test_model_names_the_category_and_answers_it_validly(llm_system, question, category):
     cfg, model, tools, tracer = llm_system
     agent = Agent(model, tracer, tools, system_prompt=cfg.prompt_path.read_text(), limits=Limits.from_config(cfg),
-                  default_limit=cfg.default_limit)
+                  default_limit=cfg.default_limit, reply_format=cfg.reply_format, guide_first=cfg.guide_first)
     turn = agent.ask(question)
     print(f"\n  question: {question}\n  category: {turn.category} (expected {category})")
     for e in turn.events:

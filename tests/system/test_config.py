@@ -18,6 +18,7 @@ VALID = {
     "seed": 42, "n_threads": 6, "n_ctx": 8192, "thinking": False,
     "sampling": {"temperature": 0.7, "top_p": 0.8, "top_k": 20, "min_p": 0.0, "repeat_penalty": 1.0},
     "max_model_calls": 6, "max_tokens": 400, "max_seconds": 300.0, "default_limit": 5, "query_seconds": 2.0,
+    "reply_format": "thought", "guide_first": False, "compact_at": None,
 }
 
 
@@ -46,6 +47,31 @@ def test_missing_or_unknown_keys_are_refused(tmp_path, change):
 def test_paths_into_the_evaluator_folder_are_refused(tmp_path, key):
     with pytest.raises(ValueError, match="evaluator"):
         load_config(_write(tmp_path, {**VALID, key: "artifacts/evaluator/labels.jsonl"}), root=tmp_path)
+
+
+def test_the_reply_format_is_loaded_and_checked(tmp_path):
+    assert load_config(_write(tmp_path, {**VALID, "reply_format": "plan"}), root=tmp_path).reply_format == "plan"
+    with pytest.raises(ValueError, match="reply_format"):
+        load_config(_write(tmp_path, {**VALID, "reply_format": "essay"}), root=tmp_path)
+
+
+def test_guide_first_is_loaded(tmp_path):
+    assert load_config(_write(tmp_path, {**VALID, "guide_first": True}), root=tmp_path).guide_first is True
+
+
+@pytest.mark.parametrize("value, expected", [(None, None), (0.75, 0.75)])
+def test_compact_at_is_off_or_a_share_of_the_context(tmp_path, value, expected):
+    assert load_config(_write(tmp_path, {**VALID, "compact_at": value}), root=tmp_path).compact_at == expected
+
+
+@pytest.mark.parametrize("value", [0, 1, 1.5, -0.2, "0.5"])
+def test_compact_at_outside_0_to_1_is_refused(tmp_path, value):
+    with pytest.raises(ValueError, match="compact_at"):
+        load_config(_write(tmp_path, {**VALID, "compact_at": value}), root=tmp_path)
+
+
+def test_the_repo_config_compacts_at_three_quarters_of_the_context():
+    assert load_config(REPO / "configs" / "system.json").compact_at == 0.75
 
 
 def test_the_repo_config_loads():

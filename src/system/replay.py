@@ -96,7 +96,8 @@ def main(argv: list[str] | None = None, model=None) -> int:
     tracer = Tracer(cfg.trace_dir.parent / "replay")
     tracer.write_session({**current, "replay_of": str(path)})
     agent = Agent(model, tracer, tools, system_prompt=prompt, limits=Limits.from_config(cfg),
-                  default_limit=cfg.default_limit)
+                  default_limit=cfg.default_limit, reply_format=cfg.reply_format, guide_first=cfg.guide_first,
+                  compact_at=cfg.compact_at)
     print(f"replaying {len(turns)} questions from {path} with its recorded settings")
     reproduced = 0
     for i, recorded in enumerate(turns, start=1):

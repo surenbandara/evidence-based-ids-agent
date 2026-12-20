@@ -21,7 +21,10 @@ def scored(trained_detector, tmp_path):
 
 def _adds_up(explanations, predictions):
     for o, p in zip(explanations, predictions):
-        assert list(o) == ["flow_id", "class", "score", "base_value", "features", "rest"]
+        assert list(o) == ["flow_id", "class", "score", "base_value", "features", "rest", "all_features"]
+        # every grouped contribution, strongest first; they add up without rest
+        assert o["all_features"][:len(o["features"])] == o["features"]
+        assert o["base_value"] + sum(f["shap"] for f in o["all_features"]) == pytest.approx(o["score"], abs=1e-3)
         assert o["flow_id"] == p["flow_id"]
         assert o["class"] == max(CLASSES, key=lambda c: p[c])  # the detector's verdict is what gets explained
         assert o["score"] == pytest.approx(p[o["class"]], abs=1e-4)

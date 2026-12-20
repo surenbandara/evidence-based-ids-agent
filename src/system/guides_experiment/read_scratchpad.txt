@@ -1,0 +1,12 @@
+read_scratchpad: reads results saved in this investigation's scratchpad. It never runs a tool or reads a flow that was not saved.
+
+Input (every part optional):
+- none at all: lists what is saved: each entry's event_id, tool, source_event_id (the result it was made from), rows and fields.
+- event_id: the saved result to read.
+- offset and limit: which rows; limit 1 to 10 (3 when left out).
+- fields: a list of field names to return; leave it out for whole rows.
+- flow_id: only the row of this flow.
+
+Output, once you call the tool (this guide shows none): source_event_id, source_tool, parent_event_id, total (rows saved), offset, next_offset (null when there are no more rows) and rows.
+A read is a copy of a saved result: a claim from it cites source_event_id, not the read's event ID.
+A query saves only the page it returned; other matching flows need another query_flows.

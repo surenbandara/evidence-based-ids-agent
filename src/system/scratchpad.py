@@ -28,6 +28,9 @@ class Scratchpad:
         """source: the event ID of the entry this result was computed from (a detector run's query)."""
         self._entries[event_id] = (tool, copy.deepcopy(items), source)
 
+    def __contains__(self, event_id) -> bool:
+        return event_id in self._entries
+
     def describe(self) -> list[str]:
         return [f"{eid} ({tool}{f' on {source}' if source else ''}, {len(items)} items)"
                 for eid, (tool, items, source) in self._entries.items()]

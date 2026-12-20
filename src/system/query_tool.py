@@ -15,6 +15,11 @@ MAX_LIMIT = 10
 
 TOOL_NAME = "query_flows"
 
+# Added to every SQL error: in Q01 the model wrote where "*", then "WHERE 1=1" twice, and the bare SQLite error
+# ("near "WHERE": syntax error") never said what was wrong.
+WHERE_HELP = ("where takes only the condition that comes after WHERE: no SELECT, no WHERE keyword, no '*'; "
+              "use the flows columns listed in the system prompt")
+
 
 class QueryError(ValueError):
     """The condition was refused or SQLite could not run it; the message goes back to the model."""
@@ -51,9 +56,9 @@ class FlowQuery:
         except sqlite3.OperationalError as exc:
             if "interrupted" in str(exc):
                 raise QueryError(f"the query ran longer than {self.query_seconds:g} s and was stopped") from exc
-            raise QueryError(f"SQL error: {exc}") from exc
+            raise QueryError(f"SQL error: {exc}. {WHERE_HELP}") from exc
         except sqlite3.Error as exc:
-            raise QueryError(f"SQL error: {exc}") from exc
+            raise QueryError(f"SQL error: {exc}. {WHERE_HELP}") from exc
         finally:
             self.db.set_progress_handler(None, 0)
 

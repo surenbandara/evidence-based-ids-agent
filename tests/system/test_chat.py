@@ -51,6 +51,15 @@ def test_limits_can_be_set_on_the_command_line(config_file, monkeypatch, capsys,
     assert session["settings"]["max_seconds"] == 90.0 and session["settings"]["max_tokens"] == 200
 
 
+def test_compaction_can_be_set_on_the_command_line_and_is_recorded(config_file, monkeypatch, capsys, tmp_path):
+    monkeypatch.setattr("sys.stdin", io.StringIO("first\n"))
+    assert main(["--config", str(config_file), "--compact-at", "0.5", "--category", "flow_query"],
+                model=FakeModel([answer("A.")])) == 0
+    assert "compaction: at 50% of the context" in capsys.readouterr().out
+    session = json.loads(next((tmp_path / "runs").glob("*.jsonl")).read_text().splitlines()[0])
+    assert session["settings"]["compact_at"] == 0.5 and session["settings"]["reply_format"] == "thought"
+
+
 def test_each_question_is_answered_on_its_own(config_file, monkeypatch, capsys):
     monkeypatch.setattr("sys.stdin", io.StringIO("first\nsecond\n"))
     fake = FakeModel([answer("A."), answer("B.")])

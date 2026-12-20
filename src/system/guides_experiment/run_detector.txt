@@ -1,0 +1,16 @@
+run_detector: the random-forest intrusion detector, run on the flows a query saved.
+
+Input:
+- event_id: the event ID of a query_flows result. The flows that query saved are scored.
+
+Output, once you call the tool (this guide shows none):
+- event_id: this detector run's event ID.
+- query_event_id: the query it ran on.
+- predictions: one object per flow: flow_id, and a score for each class: benign, syn_flood, port_scan, ftp_bruteforce. The class with the highest score is the detector's verdict. A score is the average of the forest's trees for that class, not a calibrated probability; close scores mean the detector is unsure.
+
+The classes:
+- benign: normal traffic.
+- port_scan: probing many ports to find open services.
+- syn_flood: a denial-of-service flood of SYN (open request) packets at one service.
+- ftp_bruteforce: repeated password guessing against an FTP server.
+The detector is a model trained on labelled traffic; it can be wrong.

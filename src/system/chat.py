@@ -20,7 +20,7 @@ from system.config import ROOT, load_config
 from system.flowdb import read_meta
 from system.hwmon import monitor_from_env
 from system.manifest import build_manifest
-from system.tools import Tools
+from system.tools import DIAGNOSTICS, Tools
 from system.trace import Tracer, format_trace
 
 _NEEDS = {"db_path": "./generate_dataset.sh", "benign_reference_path": "./train_model.sh",
@@ -85,12 +85,14 @@ def add_flags(p: argparse.ArgumentParser) -> None:
     p.add_argument("--max-seconds", type=float, dest="max_seconds", help="seconds per question")
     p.add_argument("--max-tokens", type=int, dest="max_tokens", help="tokens per model reply")
     p.add_argument("--n-ctx", type=int, dest="n_ctx", help="the model's context window, in tokens")
+    p.add_argument("--compact-at", type=float, dest="compact_at",
+                   help="compact the conversation once the context is fuller than this share (0-1)")
 
 
 def open_system(a: argparse.Namespace, model=None):
     """Load everything a question needs and say what was loaded; (agent, tracer, monitor), or None if something is
     missing."""
-    overrides = {key: getattr(a, key) for key in ("max_model_calls", "max_seconds", "max_tokens", "n_ctx")
+    overrides = {key: getattr(a, key) for key in ("max_model_calls", "max_seconds", "max_tokens", "n_ctx", "compact_at")
                  if getattr(a, key) is not None}
     cfg = dataclasses.replace(load_config(a.config), **overrides)
     problem = _missing(cfg, check_model=model is None)
@@ -103,17 +105,23 @@ def open_system(a: argparse.Namespace, model=None):
         from system.llm import LlamaChatModel
         print(f"loading {cfg.model_path.name} ...")
         model = LlamaChatModel.from_config(cfg)
-    tools = Tools.from_config(cfg)
+    diagnostic = getattr(a, "diagnostic", None)
+    tools = Tools.from_config(cfg).with_diagnostic(diagnostic)
+    if diagnostic:
+        print(f"DIAGNOSTIC RUN: {DIAGNOSTICS[diagnostic]}")
     print(f"detector: model_id {tools.detector.model_id[:12]}... ({cfg.detector_dir})")
     print(f"knowledge: {len(tools.knowledge.passages)} passages ({cfg.knowledge_path})")
     print(f"limits per question: {cfg.max_model_calls} model calls, {cfg.max_seconds:g} s, {cfg.max_tokens} tokens "
           f"per reply, context {cfg.n_ctx} tokens")
+    print("compaction: " + (f"at {cfg.compact_at:.0%} of the context" if cfg.compact_at else "off"))
     monitor = monitor_from_env(cfg.trace_dir)
     tracer = Tracer(cfg.trace_dir, monitor=monitor, investigations_dir=cfg.investigations_dir)
     prompt = cfg.prompt_path.read_text()
     tracer.write_session(build_manifest(cfg, tools.detector.model_id, prompt))
     agent = Agent(model, tracer, tools, system_prompt=prompt, limits=Limits.from_config(cfg),
-                  default_limit=cfg.default_limit)
+                  default_limit=cfg.default_limit, reply_format=cfg.reply_format, guide_first=cfg.guide_first,
+                  compact_at=cfg.compact_at,
+                  diagnostic=DIAGNOSTICS[diagnostic] if diagnostic else None)
     print(f"trace file: {tracer.path}")
     print(f"investigations: {cfg.investigations_dir}/INV-{tracer.session_id}-NNN/ (one folder per question"
           + (", with its hardware graphs)" if monitor else ")"))

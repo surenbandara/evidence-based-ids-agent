@@ -55,3 +55,12 @@ def test_command_line(tmp_path, cases_file, labels_file, capsys):
     main(["--pool", "dev", "--cases", str(cases_file), "--labels", str(labels_file), "--out", str(out)])
     assert _ids(out) == sorted(c["case_id"] for c in FLOWS)
     assert f"{len(FLOWS)} dev flows" in capsys.readouterr().out
+
+
+def test_the_eval_pool_is_the_test_pool_and_the_hard_cases_together(tmp_path, cases_file, labels_file):
+    rows = [json.loads(line) for line in labels_file.read_text().splitlines()]
+    rows[0]["pool"] = "hard_case_ftp_6969"
+    labels_file.write_text("".join(json.dumps(r) + "\n" for r in rows))
+    out = tmp_path / "flows.sqlite"
+    export_pool("eval", cases_file, labels_file, out)
+    assert _ids(out) == sorted([rows[0]["case_id"], OTHER_POOL[0]["case_id"]]) and read_meta(out)["pool"] == "eval"

@@ -144,11 +144,15 @@ def test_real_model_gives_the_same_reply_to_the_same_question_after_other_questi
 _EVERY_GRAMMAR = """
 import json, sys
 from llama_cpp import Llama
-from system.agent import action_schema, answer_only_schema
+from system.agent import NOTES_SCHEMA, action_schema, answer_only_schema
 from system.categories import CATEGORY_NAMES
 llm = Llama(model_path=sys.argv[1], n_ctx=512, n_threads=6, verbose=False, seed=1)
+llm.create_chat_completion(messages=[{"role": "user", "content": "Reply in JSON. /no_think"}], max_tokens=4,
+                           response_format={"type": "json_object", "schema": NOTES_SCHEMA})  # compaction notes
 for category in (None, *CATEGORY_NAMES):
-    for schema in (action_schema(category), answer_only_schema(category)):
+  for fmt in ("thought", "plan"):
+    for schema in (action_schema(category, reply_format=fmt), answer_only_schema(category, reply_format=fmt),
+                   action_schema(category, reply_format=fmt, tools=("tool_guide",))):
         llm.create_chat_completion(messages=[{"role": "user", "content": "Reply in JSON. /no_think"}], max_tokens=4,
                                    response_format={"type": "json_object", "schema": schema})
 print("every grammar ran")

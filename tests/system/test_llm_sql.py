@@ -23,7 +23,7 @@ def test_model_writes_a_condition_that_finds_the_right_flows(llm_system, item):
     cfg, model, tools, tracer = llm_system
     agent = Agent(model, tracer, tools, system_prompt=cfg.prompt_path.read_text(),
                   limits=dataclasses.replace(Limits.from_config(cfg), max_model_calls=1),
-                  default_limit=cfg.default_limit)
+                  default_limit=cfg.default_limit, reply_format=cfg.reply_format, guide_first=cfg.guide_first)
     tool = tools.flows
     expected = tool.matching_ids(item["reference"])
     turn = agent.ask(item["question"], category="flow_query")

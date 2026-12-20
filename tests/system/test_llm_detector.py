@@ -25,7 +25,7 @@ def test_model_points_run_detector_at_its_query(llm_system, question, flow_id):
     cfg, model, tools, tracer = llm_system
     agent = Agent(model, tracer, tools, system_prompt=cfg.prompt_path.read_text(),
                   limits=dataclasses.replace(Limits.from_config(cfg), max_model_calls=4),
-                  default_limit=cfg.default_limit)
+                  default_limit=cfg.default_limit, reply_format=cfg.reply_format, guide_first=cfg.guide_first)
     turn = agent.ask(question)
     tools = [e for e in turn.events if e.kind == "tool"]
     print(f"\n  question: {question}")

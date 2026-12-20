@@ -1,0 +1,7 @@
+retrieve_knowledge: searches a local collection of security sources: MITRE ATT&CK, IETF RFCs, and the Nmap and Zeek documentation.
+
+Input:
+- keywords: 1 to 8 search words or phrases.
+
+Output, once you call the tool (this guide shows none): up to 3 passages, best match first. Each has passage_id, document_id, title, organisation, url, text and score (how well it matched). An empty list means nothing matched.
+A claim from a passage cites this result's event ID together with the passage_id.

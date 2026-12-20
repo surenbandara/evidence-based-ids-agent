@@ -3,7 +3,8 @@ answer it gives.
 
 The model names the category in its first reply (or the caller fixes it). The case is read from the question by the
 harness when explicitly given, or resolved from discovered flow IDs. The harness then sends the model a short
-brief: the required tools, the case and what the answer holds.
+brief: the case and what the answer holds. The required tools are not named in it: the model chooses its tools
+itself, and validation checks that they were used.
 """
 import re
 from dataclasses import dataclass
@@ -65,8 +66,7 @@ def case_in(question: str) -> str | None:
 def brief(category: str, case_id: str | None, flows) -> str:
     """What the model is told once the category is known."""
     c = CATEGORIES[category]
-    lines = [f"Category: {category}.",
-             f"Required tools: {', '.join(c.required_tools)}." if c.required_tools else "Required tools: none."]
+    lines = [f"Category: {category}."]  # not its required tools: the model chooses tools itself; validation checks them
     if c.needs_case:
         if case_id is None:
             lines.append("Target flow: not yet selected. Discover a matching candidate, classify if needed, then query its real ID alone.")

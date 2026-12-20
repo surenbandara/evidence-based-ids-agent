@@ -17,11 +17,16 @@ PASSAGE = {"passage_id": "RFC4987-04", "document_id": "RFC4987", "title": "RFC 4
 EVENTS = [_event("EV-0010", "retrieve_knowledge", [PASSAGE])]
 
 
+# a TreeSHAP claim copied from the explanation EV-0008, its value confirmed by the inspection EV-0004
+SHAP_CLAIM = {"feature": "conn_state", "value": "S0", "shap": 0.4, "direction": "towards", "claim": "c",
+              "evidence_ids": ["EV-0008", "EV-0004"]}
+
+
 def full_body(decision="attack", suspected="syn_flood"):
     claim = {"claim": "c", "evidence_ids": ["EV-0004"]}
     return {"assessment": {
         "model_prediction": {"predicted_class": "syn_flood", "score": 0.97, "evidence_ids": ["EV-0006"]},
-        "observed_behaviour": [claim], "model_explanation": [claim],
+        "observed_behaviour": [claim], "model_explanation": [dict(SHAP_CLAIM)],
         "scientific_justification": [{"claim": "SYN cookies help.", "evidence_ids": ["EV-0010"],
                                       "source_citations": [{"evidence_id": "EV-0010", "passage_id": "RFC4987-04"}]}],
         "conflicting_evidence": [], "alternative_explanations": ["A busy server."],

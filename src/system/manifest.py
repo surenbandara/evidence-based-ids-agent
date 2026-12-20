@@ -14,7 +14,7 @@ from system.config import ROOT
 
 # The settings that change what the model replies; replay takes them from the trace.
 SETTINGS = ("seed", "n_threads", "n_ctx", "thinking", "sampling", "max_model_calls", "max_tokens", "max_seconds",
-            "default_limit", "query_seconds")
+            "default_limit", "query_seconds", "reply_format", "guide_first", "compact_at")
 LIBRARIES = ("llama_cpp_python", "scikit-learn", "shap", "numpy", "pandas")
 
 

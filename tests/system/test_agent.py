@@ -5,7 +5,7 @@ import re
 import jsonschema
 import pytest
 
-from system.agent import Agent, Limits, action_schema, answer_only_schema
+from system.agent import THOUGHT_MAX_CHARS, Agent, Limits, action_schema, answer_only_schema
 from system.categories import CATEGORY_NAMES
 from system.response import answer_schema
 from system.config import ROOT
@@ -42,8 +42,9 @@ def query(where, limit=None):
     return json.dumps({"thought": "look", "action": "query_flows", "args": args})
 
 
-ACTION_SCHEMA = action_schema("flow_query")       # the tests fix the category to flow_query unless they say
-ANSWER_SCHEMA = answer_only_schema("flow_query")
+# the tests fix the category to flow_query unless they say; with nothing retrieved, no knowledge citations are allowed
+ACTION_SCHEMA = action_schema("flow_query", allow_source_citations=False)
+ANSWER_SCHEMA = answer_only_schema("flow_query", allow_source_citations=False)
 
 
 def answer(text, **body):
@@ -63,10 +64,14 @@ def assessment(decision="attack", suspected="port_scan", **evidence):
     """A full_investigation answer citing the given event IDs."""
     claim = lambda ev: [{"claim": "c", "evidence_ids": [ev]}] if ev else []  # noqa: E731
     cite = evidence.get("knowledge")
+    # the fake TreeSHAP gives case-000101 one feature: conn_state 'REJ', +0.4 towards port_scan
+    shap = ([{"feature": "conn_state", "value": "REJ", "shap": 0.4, "direction": "towards", "claim": "c",
+              "evidence_ids": [evidence["explain"]] + ([evidence["inspect"]] if evidence.get("inspect") else [])}]
+            if evidence.get("explain") else [])
     return answer("It is a port scan.", assessment={
         "model_prediction": ({"predicted_class": "port_scan", "score": 0.9, "evidence_ids": [evidence["detector"]]}
                              if evidence.get("detector") else None),
-        "observed_behaviour": claim(evidence.get("inspect")), "model_explanation": claim(evidence.get("explain")),
+        "observed_behaviour": claim(evidence.get("inspect")), "model_explanation": shap,
         "scientific_justification": ([{"claim": "Scans probe ports.", "evidence_ids": [cite],
                                        "source_citations": [{"evidence_id": cite, "passage_id": "TINY-SYN-01"}]}]
                                      if cite else []),
@@ -154,22 +159,32 @@ def test_query_then_answer_returns_the_text_and_its_trace(make_agent):
         ("EV-0001", "model", "action", "ok"), ("EV-0002", "tool", "query_flows", "ok"),
         ("EV-0003", "model", "answer", "ok")]
     tool_event = turn.events[1]
-    assert tool_event.arguments == {"where": "conn_state = 'REJ'", "limit": 3}
+    assert tool_event.arguments == {"where": "conn_state = 'REJ'", "limit": 3, "offset": 0}
     assert tool_event.summary == {"matched": 2, "returned": ["case-000101", "case-000104"]}
     observation = model.calls[1]["messages"][-1]
-    assert observation["role"] == "user" and observation["content"].startswith("EV-0002 query_flows result:\n")
-    # the model gets only the event ID and counts; the flows stay in the scratchpad, out of its context
-    assert json.loads(observation["content"].split("\n")[:2][1]) == {"event_id": "EV-0002", "total_matching": 2,
-                                                                         "saved": 2}
+    assert observation["role"] == "user" and observation["content"].startswith("EV-0002 query_flows result: 2 flows")
+    # the model gets the event ID, the counts and the flow IDs; the flows' values stay in the scratchpad
+    assert json.loads(observation["content"].split("\n")[:2][1]) == {
+        "event_id": "EV-0002", "total_matching": 2, "saved": 2, "flow_ids": ["case-000101", "case-000104"],
+        "offset": 0, "next_offset": None}
     assert [f["flow_id"] for f in agent.scratchpad.flows("EV-0002")] == ["case-000101", "case-000104"]
     assert model.calls[0]["schema"] == ACTION_SCHEMA and model.calls[0]["messages"][0] == {"role": "system",
                                                                                             "content": "SYS"}
 
 
+def test_query_observation_states_in_words_how_many_match_and_how_many_were_saved(make_agent):
+    """Q02 and Q03: the model reported saved (10) as the count, not total_matching (10350)."""
+    agent, model, _ = make_agent([query("conn_state = 'REJ'", 1), answer("ok")])
+    agent.ask("How many rejected flows?")
+    first_line = model.calls[1]["messages"][-1]["content"].split("\n")[0]
+    assert first_line == ("EV-0002 query_flows result: 2 flows in the whole table match this condition "
+                          "(total_matching). This page (offset 0) saved 1 of them, listed in flow_ids.")
+
+
 def test_missing_limit_uses_the_default(make_agent):
     agent, _, _ = make_agent([query("1 = 1"), answer("ok")])
     turn = agent.ask("All flows?")
-    assert turn.events[1].arguments == {"where": "1 = 1", "limit": 5}
+    assert turn.events[1].arguments == {"where": "1 = 1", "limit": 5, "offset": 0}
 
 
 def test_tool_error_goes_back_to_the_model_and_into_the_trace(make_agent):
@@ -197,11 +212,12 @@ def test_empty_answer_is_rejected(make_agent):
     assert [e.status for e in turn.events] == ["rejected", "ok"] and turn.answer == "real answer"
 
 
-def test_turn_without_an_answer_at_the_last_call_ends_with_no_answer(make_agent):
+def test_turn_without_an_answer_at_the_last_call_ends_with_the_insufficient_evidence_answer(make_agent):
     agent, model, _ = make_agent([query("1 = 1"), query("dst_port = 21"), query("proto = 'tcp'")],
                                  max_model_calls=3)
     turn = agent.ask("loop forever")
-    assert turn.status == "failed" and "3 model calls" in turn.answer and turn.limit == "calls"
+    assert turn.status == "incomplete" and turn.limit == "calls"
+    assert turn.answer == "Insufficient verified evidence to answer the investigation."
     assert len(model.calls) == 3 and model.calls[2]["schema"] == ANSWER_SCHEMA
     assert [(e.kind, e.status) for e in turn.events] == [("model", "ok"), ("tool", "ok")] * 2 + [("model", "rejected")]
 
@@ -212,7 +228,8 @@ def test_each_question_starts_fresh_from_the_system_prompt(make_agent):
     second = agent.ask("Are you sure?")
     messages = model.calls[2]["messages"]
     assert [m["role"] for m in messages] == ["system", "user"]  # no earlier question, answer or tool result
-    assert messages[1]["content"].startswith("Are you sure?\n\nCategory: flow_query.")
+    assert messages[1]["content"].startswith("Are you sure?\n\nNo flow ID was supplied.")
+    assert "\n\nCategory: flow_query." in messages[1]["content"]
     assert model.begun == ["SYS", "SYS"]  # the model is put back to its state after the system prompt
     assert second.events[0].turn == 2 and second.events[0].event_id == "EV-0001"
 
@@ -221,7 +238,8 @@ def test_the_question_carries_the_budget(make_agent):
     agent, model, _ = make_agent([answer("Hi.")], max_model_calls=6, n_ctx=4096)
     agent.ask("Hello?")
     content = model.calls[0]["messages"][1]["content"]
-    assert content.startswith("Hello?\n\nCategory: flow_query.\n")  # a fixed category's brief comes at once
+    assert content.startswith("Hello?\n\nNo flow ID was supplied.")
+    assert "\n\nCategory: flow_query.\n" in content  # a fixed category's brief comes at once
     assert content.endswith("\n\nBudget: 6 model calls; context 4096 tokens.")
 
 
@@ -266,7 +284,7 @@ def test_a_result_too_large_for_the_context_is_withheld(make_agent):
     ev = turn.events[3]
     assert (ev.name, ev.status) == ("inspect_traffic", "ok") and len(ev.result) == 2  # the trace keeps it all
     assert ev.sent_to_model.startswith("EV-0004 inspect_traffic result is too large to show: about ")
-    assert "fewer flows" in ev.sent_to_model and '"flow_id"' not in ev.sent_to_model
+    assert "read_scratchpad" in ev.sent_to_model and '"flow_id"' not in ev.sent_to_model
     assert ev.sent_to_model == model.calls[2]["messages"][-1]["content"]
 
 
@@ -284,7 +302,7 @@ def test_a_repeated_failed_call_reminds_the_model_that_it_failed(make_agent):
     agent, _, _ = make_agent([query("class = 'port_scan'"), query("class = 'port_scan'"), answer("?")])
     again = agent.ask("q").events[3]
     assert again.status == "error" and again.error.startswith(
-        "you already made this call as EV-0002 and it failed (SQL error: no such column: class)")
+        "you already made this call as EV-0002 and it failed (SQL error: no such column: class. where takes")
 
 
 def test_a_query_without_a_limit_repeats_the_one_with_the_default_limit(make_agent):
@@ -299,7 +317,10 @@ def test_tool_guide_sends_the_guide_of_a_tool(make_agent):
     text = (ROOT / "src" / "system" / "guides" / "explain_prediction.txt").read_text().strip()
     assert (ev.name, ev.status, ev.arguments, ev.summary) == ("tool_guide", "ok", {"tool": "explain_prediction"},
                                                               {"tool": "explain_prediction"})
-    assert ev.sent_to_model.startswith(f"EV-0002 tool_guide result:\n{text}\nBudget: ")
+    # labelled as instructions: the model once read a guide as a query result ("up to 5 flows matching")
+    assert ev.sent_to_model.startswith(
+        "EV-0002 guide to explain_prediction. Instructions only: explain_prediction has not run, and no flows "
+        f"were read.\n{text}\nBudget: ")
     assert agent.scratchpad.describe() == []
 
 
@@ -334,8 +355,10 @@ def test_full_context_window_ends_the_turn_with_a_hint(tmp_path, flow_db, knowle
     agent = Agent(Full([]), tracer, fake_tools(flow_db, knowledge_file), system_prompt="SYS", limits=make_limits(),
                   default_limit=5)
     turn = agent.ask("q", category="flow_query")
-    assert turn.status == "failed" and "context window" in turn.answer and turn.limit == "context"
-    assert turn.response["limitations"] == ["No answer: the question no longer fits in the model's context window."]
+    # the fallback answer: incomplete, and its limitations say why
+    assert turn.status == "incomplete" and turn.limit == "context"
+    assert turn.answer == "Insufficient verified evidence to answer the investigation."
+    assert "Stopped: the question no longer fits in the model's context window." in turn.response["limitations"]
     assert [(e.kind, e.status) for e in turn.events] == [("model", "error")]
 
 
@@ -346,7 +369,7 @@ def test_trace_holds_every_model_response_and_exactly_what_the_model_was_sent(ma
     assert rejected.result == "no json here" and action.result == query("conn_state = 'REJ'", 2)
     assert rejected.sent_to_model == model.calls[1]["messages"][-1]["content"]
     assert tool.sent_to_model == model.calls[2]["messages"][-1]["content"]
-    assert tool.sent_to_model.startswith("EV-0003 query_flows result:\n")
+    assert tool.sent_to_model.startswith("EV-0003 query_flows result: ")
     assert final.result == answer("Two.")
 
 
@@ -425,7 +448,7 @@ def test_explain_prediction_with_the_two_ids_swapped_says_which_kind_each_must_b
     assert ev.error == "EV-0004 is a run_detector result; give the event ID of a query_flows result"
 
 
-def test_inspect_traffic_shows_a_querys_flows_and_saves_nothing(make_agent):
+def test_inspect_traffic_shows_a_querys_flows_and_saves_them_in_the_scratchpad(make_agent):
     agent, model, _ = make_agent([query("conn_state = 'REJ'"), inspect("EV-0002"), answer("Both rejected.")])
     turn = agent.ask("What do the rejected flows look like?")
     ev = turn.events[3]
@@ -437,7 +460,8 @@ def test_inspect_traffic_shows_a_querys_flows_and_saves_nothing(make_agent):
     head, body = ev.sent_to_model.split("\n")[:2]
     assert head == "EV-0004 inspect_traffic result:" and json.loads(body) == ev.result
     assert ev.sent_to_model == model.calls[2]["messages"][-1]["content"]
-    assert agent.scratchpad.describe() == ["EV-0002 (query_flows, 2 items)"]  # inspecting keeps nothing
+    assert agent.scratchpad.describe() == ["EV-0002 (query_flows, 2 items)",
+                                           "EV-0004 (inspect_traffic on EV-0002, 2 items)"]
 
 
 def test_inspect_traffic_on_a_detector_result_is_an_error(make_agent):
@@ -457,7 +481,7 @@ def test_retrieve_knowledge_sends_the_best_passages(make_agent):
     head, body = ev.sent_to_model.split("\n")[:2]
     assert head == "EV-0002 retrieve_knowledge result:" and json.loads(body) == ev.result
     assert ev.sent_to_model == model.calls[1]["messages"][-1]["content"]
-    assert agent.scratchpad.describe() == []  # passages are not kept
+    assert agent.scratchpad.describe() == ["EV-0002 (retrieve_knowledge, 1 items)"]  # passages are kept
 
 
 def test_retrieve_knowledge_with_a_plain_string_is_an_error(make_agent):
@@ -470,13 +494,14 @@ def _alternatives():
     return {alt["properties"]["action"]["const"]: alt for alt in ACTION_SCHEMA["oneOf"]}
 
 
-def test_schema_offers_the_five_tools_the_guide_and_the_answer_each_with_its_own_required_args():
+def test_schema_offers_the_tools_the_guide_and_the_answer_each_with_its_own_required_args():
     alts = _alternatives()
     assert list(alts) == ["query_flows", "inspect_traffic", "run_detector", "explain_prediction",
-                          "retrieve_knowledge", "tool_guide", "answer"]
+                          "retrieve_knowledge", "read_scratchpad", "tool_guide", "answer"]
     args = {action: (set(alt["properties"]["args"]["properties"]), alt["properties"]["args"]["required"])
             for action, alt in alts.items()}
-    assert args == {"query_flows": ({"where", "limit"}, ["where"]),
+    assert args == {"query_flows": ({"where", "limit", "offset"}, ["where"]),
+                    "read_scratchpad": ({"event_id", "offset", "limit", "fields", "flow_id"}, []),
                     "inspect_traffic": ({"event_id"}, ["event_id"]),
                     "run_detector": ({"event_id"}, ["event_id"]),
                     "explain_prediction": ({"query_event_id", "detector_event_id"},
@@ -485,7 +510,8 @@ def test_schema_offers_the_five_tools_the_guide_and_the_answer_each_with_its_own
                     "tool_guide": ({"tool"}, ["tool"]),
                     "answer": (set(answer_schema("flow_query")["properties"]), answer_schema("flow_query")["required"])}
     assert alts["tool_guide"]["properties"]["args"]["properties"]["tool"] == {
-        "enum": ["query_flows", "inspect_traffic", "run_detector", "explain_prediction", "retrieve_knowledge"]}
+        "enum": ["query_flows", "inspect_traffic", "run_detector", "explain_prediction", "retrieve_knowledge",
+                 "read_scratchpad"]}
     assert ANSWER_SCHEMA == alts["answer"]  # the last call may only answer
     assert alts["retrieve_knowledge"]["properties"]["args"]["properties"]["keywords"] == {
         "type": "array", "items": {"type": "string"}, "minItems": 1, "maxItems": 8}
@@ -557,29 +583,15 @@ def test_the_thought_is_capped_by_the_grammar_so_the_model_cannot_ramble():
                    for alt in action_schema(category)["oneOf"])
 
 
-def test_the_prompt_describes_every_action_category_and_citation_rule():
-    from system.config import ROOT
-    prompt = (ROOT / "src" / "system" / "prompt.txt").read_text()
-    assert all(action in prompt for action in _alternatives())
-    assert all(f"- {category}:" in prompt for category in CATEGORY_NAMES)
-    assert all(word in prompt for word in ('"query_category"', '"evidence_ids"', '"source_citations"',
-                                           "insufficient_evidence", "at most 150 characters"))
-
-
-def test_the_prompt_lists_every_column_and_its_examples_are_valid_replies():
+@pytest.mark.parametrize("name", ["prompt.txt", "prompt_experiment.txt"])
+def test_each_prompt_names_every_action_category_and_column(name):
     from system.config import ROOT
     from system.flowdb import COLUMNS
-    prompt = (ROOT / "src" / "system" / "prompt.txt").read_text()
-    columns = prompt[prompt.index("Columns: "):].split(".")[0]
-    assert all(column in columns for column in COLUMNS)
-    examples = [line for line in prompt.splitlines() if line.startswith('{"thought"')]
-    assert len(examples) >= 10
-    any_reply = {"anyOf": [action_schema(c) for c in (None, *CATEGORY_NAMES)]}
-    for line in examples:  # each example step is a reply the grammar allows, once its placeholders are filled in
-        reply = json.loads(re.sub(r"EV-[A-Z]{4}", "EV-0001", line))
-        jsonschema.validate(reply, any_reply)
-    first_replies = [json.loads(line) for line in examples if '"query_category"' in line]
-    assert len(first_replies) == 5  # one per example
+    prompt = (ROOT / "src" / "system" / name).read_text()
+    assert all(action in prompt for action in _alternatives())
+    assert all(f"- {category}:" in prompt for category in CATEGORY_NAMES)
+    assert all(column in prompt for column in COLUMNS)
+    assert "query_category" in prompt
 
 
 # --- categories, status, the completion guard, and the investigation's outputs ---
@@ -588,13 +600,14 @@ def test_the_model_names_the_category_in_its_first_reply_and_gets_its_brief_with
     agent, model, _ = make_agent([first(query("conn_state = 'REJ'"), "flow_query"), answer("Two (EV-0002).")],
                                  category=None)
     turn = agent.ask("How many flows were rejected?")
-    assert model.calls[0]["schema"] == action_schema(None)
-    assert model.calls[0]["messages"][1]["content"] == ("How many flows were rejected?\n\n"
-                                                        "Budget: 4 model calls; context 8192 tokens.")
+    assert model.calls[0]["schema"] == action_schema(None, allow_source_citations=False)
+    assert model.calls[0]["messages"][1]["content"] == (
+        "How many flows were rejected?\n\nNo flow ID was supplied. Discover flows if the question needs them; "
+        "never guess an ID.\n\nBudget: 4 model calls; context 8192 tokens.")
     observation = turn.events[1].sent_to_model
-    assert "\n\nCategory: flow_query.\nRequired tools: query_flows." in observation
+    assert "\n\nCategory: flow_query.\nYour answer holds: " in observation and "Required tools" not in observation
     assert observation.splitlines()[-1].startswith("Budget: ")
-    assert model.calls[1]["schema"] == action_schema("flow_query")  # from now on, that category's answer
+    assert model.calls[1]["schema"] == ACTION_SCHEMA  # from now on, that category's answer
     assert (turn.category, turn.status) == ("flow_query", "completed")
 
 
@@ -640,17 +653,18 @@ def test_status_is_incomplete_when_a_required_tool_never_succeeded(make_agent):
     assert turn.validation["tool_validation"]["missing_tools"] == ["query_flows"]
 
 
-def test_the_guard_turns_back_an_early_attack_decision_once(make_agent):
+def test_the_guard_turns_back_an_attack_decision_without_its_evidence_every_time(make_agent):
     replies = [query("flow_id = 'case-000101'"), detect("EV-0002"),
                assessment("attack", detector="EV-0004"),       # turned back: evidence missing
-               assessment("attack", detector="EV-0004")]       # accepted: the guard fires once
-    agent, model, _ = make_agent(replies, category="full_investigation", max_model_calls=6)
+               assessment("attack", detector="EV-0004"),       # turned back again
+               assessment("attack", detector="EV-0004")]       # the last call: the fallback answer replaces it
+    agent, model, _ = make_agent(replies, category="full_investigation", max_model_calls=5)
     turn = agent.ask("Investigate case-000101.")
-    rejected = turn.events[4]
-    assert rejected.status == "rejected"
-    assert rejected.error == ("missing evidence: inspect_traffic, explain_prediction, retrieve_knowledge; call "
-                              "them, or answer insufficient_evidence.")
-    assert turn.status == "incomplete" and turn.response["assessment"]["decision"] == "attack"
+    assert [e.status for e in turn.events if e.kind == "model"] == ["ok", "ok", "rejected", "rejected", "rejected"]
+    assert turn.events[4].error == ("A definitive investigation needs a real selected flow and all required evidence. "
+                                    "Missing tools: inspect_traffic, explain_prediction, retrieve_knowledge. "
+                                    "Gather evidence or use insufficient_evidence.")
+    assert turn.status == "incomplete" and turn.response["assessment"]["decision"] == "insufficient_evidence"
 
 
 def test_the_guard_lets_insufficient_evidence_through(make_agent):
@@ -720,7 +734,8 @@ def test_a_query_that_matches_nothing_says_how_to_fix_the_condition(make_agent):
     sent = agent.ask("Find rejected flows.").events[1].sent_to_model
     body = payload(sent)
     assert body["total_matching"] == 0 and body["next_offset"] is None
-    assert "quoted text codes" in body["hint"] and "conn_state = 'REJ'" in body["hint"]
+    assert "quoted text" in body["hint"] and "listed in the system prompt" in body["hint"]
+    assert "e.g." not in body["hint"]  # no example: it once handed the model the answer to a test question
 
 
 def test_the_prompt_gives_the_text_values_of_the_coded_columns():
@@ -761,3 +776,181 @@ def test_the_prompt_does_not_suggest_a_limit_of_one_for_every_query():
     from system.config import ROOT
     prompt = (ROOT / "src" / "system" / "prompt.txt").read_text()
     assert '"limit":1,' not in prompt and "flow_ids" in prompt
+
+
+def _actions_of(schema):
+    return {a["properties"]["action"]["const"]: a for a in schema["oneOf"]}
+
+
+def test_the_plan_reply_format_reasons_and_plans_before_the_action():
+    """Experiment: free reasoning and a rewritten plan in every reply, written before the action is chosen."""
+    first = _actions_of(action_schema(None, reply_format="plan"))["query_flows"]["properties"]
+    assert list(first) == ["reasoning", "plan", "query_category", "action", "args"]
+    assert first["reasoning"] == {"type": "string"}  # no length cap
+    assert first["plan"] == {"type": "array", "items": {"type": "string", "maxLength": 200}, "maxItems": 6}
+    later = _actions_of(action_schema("flow_query", reply_format="plan"))
+    assert all(list(a["properties"])[:2] == ["reasoning", "plan"] for a in later.values())
+    forced = answer_only_schema("flow_query", reply_format="plan")["properties"]
+    assert list(forced)[:2] == ["reasoning", "plan"]
+
+
+def test_the_thought_reply_format_is_unchanged():
+    props = _actions_of(action_schema("flow_query"))["query_flows"]["properties"]
+    assert list(props) == ["thought", "action", "args"] and props["thought"]["maxLength"] == THOUGHT_MAX_CHARS
+
+
+def test_the_agent_asks_for_its_reply_format(tmp_path, flow_db, knowledge_file):
+    model = FakeModel([query("1 = 1", 1), answer("13 flows (EV-0002).")])
+    agent = Agent(model, Tracer(tmp_path / "runs", session_id="S1"), fake_tools(flow_db, knowledge_file),
+                  system_prompt="SYS", limits=make_limits(), default_limit=5, reply_format="plan")
+    agent.ask("How many flows?", category="flow_query")
+    assert all("reasoning" in model.calls[i]["schema"]["oneOf"][0]["properties"] for i in (0,))
+    assert "reasoning" in model.calls[1]["schema"]["oneOf"][0]["properties"]
+
+
+def test_the_experiment_prompt_explains_columns_and_tools_without_examples():
+    from system.config import ROOT
+    text = (ROOT / "src" / "system" / "prompt_experiment.txt").read_text()
+    assert "example" not in text.lower() and "e.g." not in text
+    for word in ("reasoning", "plan", "conn_state", "history", "src_bytes", "query_flows", "run_detector",
+                 "explain_prediction", "Do not guess"):
+        assert word in text, word
+
+
+def test_the_experiment_prompt_explains_how_the_system_works_not_when_to_use_tools():
+    from system.config import ROOT
+    text = (ROOT / "src" / "system" / "prompt_experiment.txt").read_text()
+    for phrase in ("How the system works", "scratchpad", "event ID", "call tool_guide for it", "read_scratchpad"):
+        assert phrase in text, phrase
+    assert '{"where"' not in text and '{"event_id"}' not in text  # arguments come from the guides
+    assert "only when" not in text.lower()
+
+
+def test_the_experiment_guides_give_inputs_and_outputs_only():
+    from system.config import ROOT
+    from system.guide_tool import GUIDED_TOOLS, ToolGuides
+    guides = ToolGuides(ROOT / "src" / "system" / "guides_experiment")
+    for tool, text in guides.texts.items():
+        low = text.lower()
+        assert "input" in low and "output" in low, tool
+        assert "example" not in low and "e.g." not in low, tool
+        assert not any(f"call {other}" in text for other in GUIDED_TOOLS if other != tool), tool
+
+
+def test_the_repo_config_runs_the_experiment_with_its_guides():
+    from system.config import ROOT, load_config
+    cfg = load_config(ROOT / "configs" / "system.json")
+    assert cfg.prompt_path.name == "prompt_experiment.txt" and cfg.guides_dir.name == "guides_experiment"
+    assert cfg.reply_format == "plan" and cfg.guide_first is False  # forcing guides first misled the model
+
+
+def test_the_schema_can_offer_only_some_tools():
+    alts = _actions_of(action_schema("flow_query", tools=("tool_guide",)))
+    assert list(alts) == ["tool_guide", "answer"]
+    first_reply = _actions_of(action_schema(None, tools=("tool_guide", "query_flows")))
+    assert list(first_reply) == ["query_flows", "tool_guide", "answer"]  # in the usual order
+
+
+def test_with_guide_first_a_tool_is_offered_only_after_its_guide_was_read(tmp_path, flow_db, knowledge_file):
+    """The model skipped the guide the prompt told it to read; now the grammar leaves it no other way."""
+    model = FakeModel([guide("query_flows"), query("conn_state = 'REJ'", 2), answer("Two (EV-0004)."),
+                       answer("Again.")])
+    agent = Agent(model, Tracer(tmp_path / "runs", session_id="S1"), fake_tools(flow_db, knowledge_file),
+                  system_prompt="SYS", limits=make_limits(), default_limit=5, guide_first=True)
+    turn = agent.ask("Find two rejected flows.", category="flow_query")
+    offered = [list(_actions_of(call["schema"])) for call in model.calls]
+    assert offered[0] == ["tool_guide", "answer"]
+    assert offered[1] == offered[2] == ["query_flows", "tool_guide", "answer"]
+    assert turn.status == "completed"
+    agent.ask("Again?", category="flow_query")  # each investigation reads its guides again
+    assert list(_actions_of(model.calls[3]["schema"])) == ["tool_guide", "answer"]
+
+
+def test_a_failed_guide_call_does_not_open_a_tool(tmp_path, flow_db, knowledge_file):
+    model = FakeModel([guide("nope"), answer("None.")])
+    agent = Agent(model, Tracer(tmp_path / "runs", session_id="S1"), fake_tools(flow_db, knowledge_file),
+                  system_prompt="SYS", limits=make_limits(), default_limit=5, guide_first=True)
+    turn = agent.ask("q", category="flow_query")
+    assert turn.events[1].status == "error"
+    assert list(_actions_of(model.calls[1]["schema"])) == ["tool_guide", "answer"]
+
+
+def test_the_category_brief_comes_with_the_first_real_result_not_with_a_guide(make_agent):
+    """The brief's "findings: up to 5" came with a guide, and the model reported "up to 5 flows matching"."""
+    agent, _, _ = make_agent([first(guide("query_flows"), "flow_query"), query("conn_state = 'REJ'"),
+                              answer("Two (EV-0004).")], category=None)
+    turn = agent.ask("Find rejected flows.")
+    guide_sent, query_sent = turn.events[1].sent_to_model, turn.events[3].sent_to_model
+    assert "Category:" not in guide_sent and "\n\nCategory: flow_query." in query_sent
+
+
+def test_the_experiment_prompt_and_guides_say_a_guide_runs_nothing():
+    from system.config import ROOT
+    text = (ROOT / "src" / "system" / "prompt_experiment.txt").read_text()
+    assert "After a guide:" in text and "A guide runs nothing" in text
+    tools = text[text.index("Tools:"):text.index("The data:")]
+    assert "- tool_guide" not in tools  # a guide is not a tool that returns a result
+    for path in (ROOT / "src" / "system" / "guides_experiment").glob("*.txt"):
+        assert "Output, as sent to you" not in path.read_text(), path.name
+
+
+def test_the_experiment_prompt_states_the_three_query_facts():
+    """Q01 and Q02 failed once these old-prompt facts were left out: the model wrote 'WHERE 1=1', decided the tool
+    cannot count every flow, and reported saved (10) as the count."""
+    from system.config import ROOT
+    text = (ROOT / "src" / "system" / "prompt_experiment.txt").read_text()
+    line = next(l for l in text.splitlines() if l.startswith("- query_flows:"))
+    for fact in ("SELECT ... FROM flows WHERE <your condition>, so give only the condition",
+                 "A condition that is always true (1 = 1) matches every flow",
+                 "total_matching is the count"):
+        assert fact in line, fact
+
+
+def test_the_experiment_prompt_says_what_each_kind_of_question_is():
+    """Q16 ('Investigate flow case-000002 and explain its prediction ...') was labelled flow_query, so it was
+    answered with no verdict and no knowledge search, and still passed as complete."""
+    from system.config import ROOT
+    text = (ROOT / "src" / "system" / "prompt_experiment.txt").read_text()
+    lines = text[text.index("Categories:"):text.index("Tools:")]
+    for phrase in ("- full_investigation: a request to investigate a flow, or to decide whether it is an attack",
+                   "- flow_query: count or find flows that meet conditions; nothing is asked about a flow's verdict, "
+                   "explanation or traffic.",
+                   "The category is the kind of question, not the first tool you call."):
+        assert phrase in lines, phrase
+
+
+def _full_replies(first_answer):
+    return [query("flow_id = 'case-000101'"), inspect("EV-0002"), detect("EV-0002"), explain("EV-0002", "EV-0006"),
+            knowledge(["SYN flood"]), first_answer,
+            assessment(detector="EV-0006", inspect="EV-0004", explain="EV-0008", knowledge="EV-0010")]
+
+
+def _edited(change):
+    reply = json.loads(assessment(detector="EV-0006", inspect="EV-0004", explain="EV-0008", knowledge="EV-0010"))
+    change(reply["args"]["assessment"])
+    return json.dumps(reply)
+
+
+def test_a_rejection_names_the_inspection_event_a_treeshap_claim_must_cite(make_agent):
+    """Q16: the rejection said "cite inspection confirming the same observed feature value" without saying which
+    event; the model sent the same answer again and ran out of context."""
+    first_answer = _edited(lambda a: a["model_explanation"][0].update(evidence_ids=["EV-0008"]))
+    agent, model, _ = make_agent(_full_replies(first_answer), category="full_investigation", max_model_calls=8)
+    turn = agent.ask("Investigate case-000101.")
+    rejected = next(e for e in turn.events if e.status == "rejected")
+    assert "model_explanation[0]: cite inspection confirming the same observed feature value" in rejected.error
+    assert ("To fix: add EV-0004 (the inspect_traffic result for case-000101) to model_explanation[0].evidence_ids"
+            in rejected.error)
+    assert "Results you can cite: " in rejected.error and "inspect_traffic EV-0004" in rejected.error
+    assert turn.status == "completed"
+
+
+def test_a_rejection_names_the_retrieval_and_passages_a_justification_can_cite(make_agent):
+    first_answer = _edited(lambda a: a["scientific_justification"][0].update(source_citations=[]))
+    agent, _, _ = make_agent(_full_replies(first_answer), category="full_investigation", max_model_calls=8)
+    turn = agent.ask("Investigate case-000101.")
+    error = next(e for e in turn.events if e.status == "rejected").error
+    assert "assessment.scientific_justification[0] cites no passage" in error
+    assert ('give assessment.scientific_justification[0] source_citations [{"evidence_id": "EV-0010", "passage_id": '
+            'one of TINY-SYN-01') in error and "or remove it" in error
+    assert turn.status == "completed"

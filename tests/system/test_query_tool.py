@@ -16,7 +16,7 @@ def tool(flow_db):
 
 def test_result_is_json_with_a_list_of_flows_holding_only_their_columns(tool):
     result = json.loads(json.dumps(tool.run("flow_id = 'case-000101'")))
-    assert set(result) == {"where", "matched", "returned", "flows"}
+    assert set(result) == {"where", "matched", "returned", "flows", "offset", "next_offset"}
     assert isinstance(result["flows"], list) and result["matched"] == result["returned"] == 1
     assert list(result["flows"][0]) == list(COLUMNS)  # meanings and the benign comparison are inspect_traffic's
 
@@ -95,3 +95,11 @@ def test_paging_past_the_last_match_is_refused(tool, where, offset, matched):
 
 def test_an_empty_first_page_is_a_normal_result(tool):
     assert tool.run("conn_state = 'NOPE'", 1, 0)["matched"] == 0
+
+
+@pytest.mark.parametrize("where", ["*", "WHERE 1=1", "SELECT * FROM flows"])
+def test_a_sql_error_says_what_where_takes(tool, where):
+    """Q01: the model wrote where '*', then 'WHERE 1=1' twice, and the bare SQLite error never said how to fix it."""
+    with pytest.raises(QueryError, match=r"^SQL error: .*where takes only the condition that comes after WHERE: "
+                                         r"no SELECT, no WHERE keyword, no '\*'"):
+        tool.run(where)

@@ -1,0 +1,15 @@
+query_flows: selects flows from the flows table and saves some of them in the scratchpad.
+
+Input:
+- where: an SQL WHERE condition on the flows table. The columns and their values are in the system prompt. Text values go in single quotes. One condition only, with no ';'. A flow ID in it must come from the user or from a tool result.
+- limit: how many of the matching flows to save, 1 to 10 (10 when left out).
+- offset: how many matching flows to skip before saving, for the next page (0 when left out).
+
+Output, once you call the tool (this guide shows none):
+- event_id: this query's event ID. Tools that work on flows take it to use the saved flows.
+- total_matching: how many flows in the whole table match the condition.
+- saved: how many flows were saved (at most limit).
+- flow_ids: the IDs of the saved flows. Their values are not sent; they are saved in the scratchpad.
+- offset, and next_offset: the offset of the next page; null means there are no more matching flows.
+- hint: only when nothing matches.
+Matching flows come in flow_id order, which is opaque and not time order. An offset past the last match is an error.

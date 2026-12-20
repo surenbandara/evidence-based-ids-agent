@@ -1,0 +1,13 @@
+inspect_traffic: shows the flows a query saved, in full, with their meaning and a comparison with benign traffic.
+
+Input:
+- event_id: the event ID of a query_flows result. The flows that query saved are inspected.
+
+Output, once you call the tool (this guide shows none): one object per flow:
+- every column's value;
+- conn_state_meaning and history_meaning: the connection state and the history letters in words;
+- benign_comparison: how the flow compares with benign training traffic:
+  - numeric_band: for each number, the band of benign flows it falls in (p1_p5 means between the 1st and 5th percentile of benign flows);
+  - value_share: for each text column, the share of benign flows with the same value;
+  - unusual: sentences naming the values that are rare for benign flows; empty when none are.
+Each flow takes about 450 tokens of your context.

@@ -15,9 +15,11 @@ PREDICTION = {"flow_id": CASE, "benign": 0.02, "syn_flood": 0.97, "port_scan": 0
 EVENTS = [
     ev("EV-0001", "action", "{...}", kind="model"),
     ev("EV-0002", "query_flows", {"matched": 1, "flows": [{"flow_id": CASE}]}),
-    ev("EV-0004", "inspect_traffic", [{"flow_id": CASE}]),
+    ev("EV-0004", "inspect_traffic", [{"flow_id": CASE, "conn_state": "S0"}]),
     ev("EV-0006", "run_detector", [PREDICTION]),
-    ev("EV-0008", "explain_prediction", [{"flow_id": CASE, "class": "syn_flood"}]),
+    ev("EV-0008", "explain_prediction", [{"flow_id": CASE, "class": "syn_flood", "score": 0.97, "base_value": 0.25,
+                                          "features": [{"feature": "conn_state", "value": "S0", "shap": 0.4}],
+                                          "rest": 0.32}]),
     ev("EV-0010", "retrieve_knowledge", [PASSAGE]),
 ]
 
@@ -26,7 +28,7 @@ def body():
     b = full_body()
     a = b["assessment"]
     a["observed_behaviour"] = [{"claim": "No handshake completed.", "evidence_ids": ["EV-0004"]}]
-    a["model_explanation"] = [{"claim": "conn_state pushed it up.", "evidence_ids": ["EV-0008"]}]
+    a["model_explanation"][0]["claim"] = "conn_state pushed it up."
     return b
 
 
@@ -43,7 +45,7 @@ def test_a_complete_well_cited_investigation_passes_every_check():
     assert v["tool_validation"]["completed_tools"] == ["query_flows", "inspect_traffic", "run_detector",
                                                        "explain_prediction", "retrieve_knowledge"]
     e = v["evidence_validation"]
-    assert (e["total_references"], e["resolved_references"], e["resolution_rate"], e["passed"]) == (5, 5, 1.0, True)
+    assert (e["total_references"], e["resolved_references"], e["resolution_rate"], e["passed"]) == (6, 6, 1.0, True)
     assert v["source_validation"] == {"total_citations": 1, "resolved_citations": 1, "unresolved_citations": [],
                                       "passed": True}
     assert v["structural_validation"] == {"passed": True, "errors": []}
@@ -60,9 +62,10 @@ def test_an_id_that_is_not_a_successful_tool_result_of_this_investigation_does_n
                                              (("a", "EV-0012"), ("b", "EV-0014"), ("c", "EV-0016"), ("d", "EV-0099"))]
     e = check(b, events)["evidence_validation"]
     reasons = {u["evidence_id"]: u["reason"] for u in e["unresolved_references"]}
-    assert reasons == {"EV-0012": "a failed call", "EV-0014": "a tool_guide text, not evidence",
+    assert reasons == {"EV-0012": "a failed call",
+                       "EV-0014": "not an original evidence-producing tool; cite its source event",
                        "EV-0016": "not in this investigation", "EV-0099": "not in this investigation"}
-    assert e["resolution_rate"] == 4 / 8 and not e["passed"]
+    assert e["resolution_rate"] == 5 / 9 and not e["passed"]  # 4 bad of 9: the TreeSHAP claim cites 2
 
 
 def test_a_claim_without_evidence_is_named():

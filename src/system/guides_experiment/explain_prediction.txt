@@ -1,0 +1,14 @@
+explain_prediction: TreeSHAP for a detector run; how each column moved each flow's score for its predicted class.
+
+Input:
+- query_event_id: the event ID of a query_flows result.
+- detector_event_id: the event ID of a run_detector result made on that query.
+
+Output, once you call the tool (this guide shows none): one object per flow:
+- flow_id; class: the detector's verdict; score: the detector's score for that class.
+- base_value: the detector's average score for that class before it looks at this flow (about 0.25).
+- features: the 5 columns with the strongest influence, strongest first. Each has feature (the column), value (this flow's value in it) and shap: how much this column moved the score away from base_value. A positive shap pushed the flow towards the class; a negative shap pushed it away.
+- rest: all other columns together.
+base_value + every shap in features + rest = score.
+Every column's contribution is also saved in the scratchpad, as all_features.
+TreeSHAP explains how the detector reached its verdict, not whether the verdict is right.

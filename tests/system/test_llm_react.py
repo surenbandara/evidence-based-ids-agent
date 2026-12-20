@@ -13,7 +13,7 @@ from system.agent import Agent, Limits
 def _agent(llm_system):
     cfg, model, tools, tracer = llm_system
     return Agent(model, tracer, tools, system_prompt=cfg.prompt_path.read_text(), limits=Limits.from_config(cfg),
-                 default_limit=cfg.default_limit)
+                 default_limit=cfg.default_limit, reply_format=cfg.reply_format, guide_first=cfg.guide_first)
 
 
 def _show(turn):

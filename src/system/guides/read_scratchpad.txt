@@ -1,3 +1,4 @@
+read_scratchpad, args {"event_id": "<a stored event ID>", "offset": <0 or more>, "limit": <1-10>, "fields": ["<field>", ...], "flow_id": "<a flow ID>"}, every one optional
 read_scratchpad reads stored tool results from this investigation only; it never queries a new flow or reruns a tool.
 Call with {} to list stored events, their source tools, fields and row counts.
 Call with event_id from that list, offset (default 0), limit (1-10, default 3), optional fields (array of top-level keys), optional flow_id (a discovered ID).

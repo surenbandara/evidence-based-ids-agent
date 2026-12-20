@@ -27,7 +27,7 @@ QUESTIONS = [
 def test_model_explains_the_verdict_with_traffic_shap_and_knowledge(llm_system, question, flow_id, attack):
     cfg, model, tools, tracer = llm_system
     agent = Agent(model, tracer, tools, system_prompt=cfg.prompt_path.read_text(),
-                  limits=Limits.from_config(cfg), default_limit=cfg.default_limit)
+                  limits=Limits.from_config(cfg), default_limit=cfg.default_limit, reply_format=cfg.reply_format, guide_first=cfg.guide_first)
     turn = agent.ask(question, category="full_investigation")
     calls = [e for e in turn.events if e.kind == "tool"]
     print(f"\n  question: {question}")

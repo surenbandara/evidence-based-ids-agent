@@ -4,8 +4,8 @@
   "benign_reference_path": "models/detector/benign_reference.json",
   "detector_dir": "models/detector",
   "knowledge_path": "knowledge/passages.jsonl",
-  "prompt_path": "src/system/prompt.txt",
-  "guides_dir": "src/system/guides",
+  "prompt_path": "src/system/prompt_experiment.txt",
+  "guides_dir": "src/system/guides_experiment",
   "trace_dir": "runs/chat",
   "investigations_dir": "runs/investigations",
   "seed": 42,
@@ -20,8 +20,11 @@
     "repeat_penalty": 1.0
   },
   "max_model_calls": 20,
-  "max_tokens": 12000, 
+  "max_tokens": 12000,
   "max_seconds": 3000.0,
   "default_limit": 10,
-  "query_seconds": 10.0
+  "query_seconds": 10.0,
+  "reply_format": "plan",
+  "guide_first": false,
+  "compact_at": 0.75
 }

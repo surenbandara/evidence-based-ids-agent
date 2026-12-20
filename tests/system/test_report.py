@@ -23,7 +23,7 @@ def test_the_report_heads_with_the_case_the_status_and_the_decision():
 def test_every_claim_carries_its_evidence_ids_and_every_source_is_listed():
     text = _report()
     assert "- No handshake completed. [EV-0004]" in text
-    assert "- conn_state pushed it up. [EV-0008]" in text
+    assert "- **conn_state** = S0, SHAP +0.4 (towards): conn_state pushed it up. [EV-0008] [EV-0004]" in text
     assert "- SYN cookies help. [EV-0010] [source 1]" in text
     assert "**Detector:** syn_flood, score 0.97 [EV-0006]" in text
     assert ("1. RFC4987-04 (document RFC4987): RFC 4987: TCP SYN Flooding Attacks, IETF. "
@@ -33,7 +33,7 @@ def test_every_claim_carries_its_evidence_ids_and_every_source_is_listed():
 def test_the_validation_and_the_resources_close_the_report():
     text = _report()
     assert "## Validation" in text and "Structurally valid: yes · Complete: yes" in text
-    assert "Evidence references resolved: 5/5" in text and "Factual review: not evaluated" in text
+    assert "Evidence references resolved: 6/6" in text and "Factual review: not evaluated" in text
     assert "152.3 s, 6 model calls, 5 tool calls, 17016 tokens in / 602 out (system prompt: cached)" in text
 
 

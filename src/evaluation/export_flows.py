@@ -12,17 +12,21 @@ from pathlib import Path
 
 from system.flowdb import build_flow_db
 
-POOLS = ("dev", "test", "hard_case_ftp_6969")
+POOLS = ("dev", "test", "hard_case_ftp_6969", "eval")
+# eval: the final evaluation's database, the test pool and the port-6969 hard cases together (one evaluation case,
+# slot 20 in docs/final-report/evaluation-cases.md, comes from the hard cases)
+_MEMBERS = {"eval": ("test", "hard_case_ftp_6969")}
 
 
 def pool_ids(labels_path: Path, pool: str) -> list[str]:
     if pool not in POOLS:
         raise ValueError(f"pool must be one of {POOLS}, got {pool!r}")
+    members = _MEMBERS.get(pool, (pool,))
     ids = []
     with Path(labels_path).open() as fh:
         for line in fh:
             row = json.loads(line)
-            if row["pool"] == pool:
+            if row["pool"] in members:
                 ids.append(row["case_id"])
     return ids
 

@@ -20,16 +20,17 @@ def test_the_case_is_read_from_the_question_not_from_the_model():
     assert case_in("How many flows use port 21?") is None
 
 
-def test_the_brief_names_the_required_tools_the_case_and_the_answer_fields(flow_db):
+def test_the_brief_names_the_case_and_the_answer_fields_but_not_the_tools(flow_db):
+    """The model chooses its tools itself; validation still checks the category's required tools."""
     flows = FlowQuery(flow_db, 2.0)
     text = brief("full_investigation", "case-000101", flows)
     assert text.startswith("Category: full_investigation")
-    assert "Required tools: query_flows, inspect_traffic, run_detector, explain_prediction, retrieve_knowledge" in text
+    assert "Required tools" not in text
     assert "Case: case-000101 (in the flow table)" in text and "decision" in text
 
 
 def test_the_brief_says_when_the_case_is_missing_or_not_given(flow_db):
     flows = FlowQuery(flow_db, 2.0)
     assert "case-999999 is not in the flow table" in brief("traffic_comparison", "case-999999", flows)
-    assert "needs a case ID" in brief("traffic_comparison", None, flows)
+    assert "Target flow: not yet selected." in brief("traffic_comparison", None, flows)
     assert "Case" not in brief("flow_query", None, flows)
