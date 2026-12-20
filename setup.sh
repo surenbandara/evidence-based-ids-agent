@@ -39,11 +39,20 @@ if sys.argv[1] not in m:
     sys.exit(f"unknown model {sys.argv[1]!r}; choose one of: {chr(32).join(m)}")
 print(m[sys.argv[1]]["repo"], m[sys.argv[1]]["pattern"])' "$MODEL")
 read -r REPO PATTERN <<< "$SPEC"
+# The model files present. Bash keeps a pattern without wildcards (an exact file name) even when no such file exists,
+# so every match is checked.
+find_model() {
+  FOUND=()
+  local f
+  for f in models/"$MODEL"/$PATTERN; do
+    if [[ -f "$f" ]]; then FOUND+=("$f"); fi
+  done
+}
 shopt -s nullglob nocaseglob
-FOUND=(models/"$MODEL"/$PATTERN)
+find_model
 if (( ${#FOUND[@]} == 0 )); then
   hf download "$REPO" --include "$PATTERN" --local-dir "models/$MODEL"
-  FOUND=(models/"$MODEL"/$PATTERN)
+  find_model
 fi
 shopt -u nullglob nocaseglob
 if (( ${#FOUND[@]} != 1 )); then
