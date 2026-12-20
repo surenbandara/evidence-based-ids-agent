@@ -1,0 +1,122 @@
+{
+  "investigation_id": "INV-20261220T165941Z-001",
+  "case_id": "case-000940",
+  "query_category": "full_investigation",
+  "status": "incomplete",
+  "answer": "Evidence validation failed; the generated answer is an unverified draft. The flow case-000940 is classified as an attack, specifically a port_scan, with a high confidence score of 0.9931. The observed behaviour includes a conn_state of REJ, a history of 'Sr', and a dynamic dst_port_range. The model's explanation indicates that the 'history' feature (SYN packet) and 'src_ip_bytes_per_pkt' contributed positively to the prediction, while 'conn_state' also had a positive influence. The recommended response is to monitor the flow for further activity and implement additional security measures to detect and prevent potential port scanning attacks.",
+  "assessment": {
+    "decision": "attack",
+    "suspected_class": "port_scan",
+    "severity": "high",
+    "model_prediction": {
+      "predicted_class": "port_scan",
+      "score": 0.9931,
+      "evidence_ids": [
+        "EV-0006",
+        "EV-0008"
+      ]
+    },
+    "observed_behaviour": [
+      {
+        "claim": "The flow has a conn_state of REJ",
+        "evidence_ids": [
+          "EV-0004"
+        ]
+      },
+      {
+        "claim": "The flow's history is 'Sr'",
+        "evidence_ids": [
+          "EV-0004"
+        ]
+      },
+      {
+        "claim": "The flow's dst_port_range is dynamic",
+        "evidence_ids": [
+          "EV-0004"
+        ]
+      },
+      {
+        "claim": "The flow's history_meaning is 'S=client SYN; r=server RST'",
+        "evidence_ids": [
+          "EV-0004"
+        ]
+      }
+    ],
+    "model_explanation": [
+      {
+        "feature": "history",
+        "value": "Sr",
+        "shap": 0.1912,
+        "direction": "towards",
+        "claim": "The 'history' feature contributed positively to the model's prediction of port_scan.",
+        "evidence_ids": [
+          "EV-0008"
+        ]
+      },
+      {
+        "feature": "src_ip_bytes_per_pkt",
+        "value": 44.0,
+        "shap": 0.1154,
+        "direction": "towards",
+        "claim": "The 'src_ip_bytes_per_pkt' feature contributed positively to the model's prediction of port_scan.",
+        "evidence_ids": [
+          "EV-0008"
+        ]
+      },
+      {
+        "feature": "conn_state",
+        "value": "REJ",
+        "shap": 0.1101,
+        "direction": "towards",
+        "claim": "The 'conn_state' feature contributed positively to the model's prediction of port_scan.",
+        "evidence_ids": [
+          "EV-0008"
+        ]
+      }
+    ],
+    "scientific_justification": [
+      {
+        "claim": "The model's prediction of port_scan is supported by the SYN scan technique described in NMAP-02 and NMAP-01",
+        "evidence_ids": [
+          "EV-0008",
+          "EV-0010"
+        ],
+        "source_citations": [
+          {
+            "evidence_id": "EV-0010",
+            "passage_id": "NMAP-02",
+            "document_id": "NMAP-TECH",
+            "document_title": "Nmap Reference Guide: Port Scanning Techniques",
+            "organisation": "Nmap Project",
+            "source_url": "https://nmap.org/book/man-port-scanning-techniques.html",
+            "section": null,
+            "page": null,
+            "paragraph_id": null
+          },
+          {
+            "evidence_id": "EV-0010",
+            "passage_id": "NMAP-01",
+            "document_id": "NMAP-TECH",
+            "document_title": "Nmap Reference Guide: Port Scanning Techniques",
+            "organisation": "Nmap Project",
+            "source_url": "https://nmap.org/book/man-port-scanning-techniques.html",
+            "section": null,
+            "page": null,
+            "paragraph_id": null
+          }
+        ]
+      }
+    ],
+    "alternative_explanations": [],
+    "conflicting_evidence": [],
+    "uncertainty": "low",
+    "recommended_response": "Monitor the flow for further activity and consider implementing additional security measures to detect and prevent potential port scanning attacks."
+  },
+  "findings": [],
+  "limitations": [
+    "The model's prediction is based on the features extracted from the flow data, which may not account for all possible factors that could influence the classification."
+  ],
+  "missing_evidence": [
+    "The exact nature of the port scan (e.g., whether it's a SYN scan, ACK scan, or other type) is not explicitly stated in the flow data, but the conn_state and history strongly suggest a SYN scan."
+  ]
+}

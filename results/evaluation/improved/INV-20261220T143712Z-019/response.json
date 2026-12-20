@@ -1,0 +1,89 @@
+{
+  "investigation_id": "INV-20261220T143712Z-019",
+  "case_id": "case-019132",
+  "query_category": "full_investigation",
+  "status": "incomplete",
+  "answer": "Evidence validation failed; the generated answer is an unverified draft. The flow case-019132 is classified as an attack, specifically a SYN flood. The model predicts an attack with a high score (0.9951), and the SHAP analysis shows that the 'history' feature (ShR) is the most significant contributor. Recommended responses include implementing SYN flood mitigation strategies such as SYN cookies and rate limiting, and monitoring network traffic for unusual patterns.",
+  "assessment": {
+    "decision": "attack",
+    "suspected_class": "syn_flood",
+    "severity": "high",
+    "model_prediction": {
+      "predicted_class": "syn_flood",
+      "score": 0.9951,
+      "evidence_ids": [
+        "EV-0006",
+        "EV-0008"
+      ]
+    },
+    "observed_behaviour": [
+      {
+        "claim": "The flow is classified as syn_flood",
+        "evidence_ids": [
+          "EV-0006",
+          "EV-0008"
+        ]
+      }
+    ],
+    "model_explanation": [
+      {
+        "feature": "history",
+        "value": "ShR",
+        "shap": 0.2069,
+        "direction": "towards",
+        "claim": "The 'history' feature (ShR) significantly influenced the model's prediction, contributing to the syn_flood classification.",
+        "evidence_ids": [
+          "EV-0008"
+        ]
+      },
+      {
+        "feature": "src_ip_bytes_per_pkt",
+        "value": 40.0,
+        "shap": 0.2049,
+        "direction": "towards",
+        "claim": "The 'src_ip_bytes_per_pkt' value of 40.0 is within the normal range for benign connections, suggesting it is not a significant factor in the classification.",
+        "evidence_ids": [
+          "EV-0008"
+        ]
+      },
+      {
+        "feature": "conn_state",
+        "value": "RSTO",
+        "shap": 0.0856,
+        "direction": "neutral",
+        "claim": "The 'conn_state' value of RSTO is within the normal range for benign connections, indicating it does not significantly influence the classification.",
+        "evidence_ids": [
+          "EV-0008"
+        ]
+      }
+    ],
+    "scientific_justification": [
+      {
+        "claim": "The flow is classified as syn_flood",
+        "evidence_ids": [
+          "EV-0006",
+          "EV-0008"
+        ],
+        "source_citations": [
+          {
+            "evidence_id": "EV-0008",
+            "passage_id": "MITRE-T1499.001-02"
+          }
+        ]
+      }
+    ],
+    "alternative_explanations": [],
+    "conflicting_evidence": [],
+    "uncertainty": "low",
+    "recommended_response": "Implement SYN flood mitigation strategies such as SYN cookies, rate limiting, and firewall rules to block synthetic requests. Monitor network traffic for unusual patterns and consider deploying a IDS/"
+  },
+  "findings": [],
+  "limitations": [
+    "The model's prediction is based on the provided data and may not account for all variables.",
+    "The SHAP analysis provides insight into feature contributions but may not capture all nuances of the attack's complexity."
+  ],
+  "missing_evidence": [
+    "Additional network traffic data for comparison",
+    "More detailed information about the attack's context"
+  ]
+}

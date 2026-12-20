@@ -1,0 +1,30 @@
+{
+  "investigation_id": "INV-20261220T143712Z-005",
+  "question": "Investigate flow case-007355. Is it benign or an attack? Justify your decision with evidence and recommend a response.",
+  "request": {
+    "category": "full_investigation",
+    "case_id": null
+  },
+  "category": "full_investigation",
+  "case_id": "case-007355",
+  "status": "incomplete",
+  "limit": null,
+  "structurally_valid": false,
+  "complete": false,
+  "resources": {
+    "seconds": 294.6,
+    "model_calls": 6,
+    "tool_calls": 5,
+    "tokens_in": 19149,
+    "tokens_out": 1581,
+    "system_prompt": "cached"
+  },
+  "diagnostic": null,
+  "files": {
+    "response": "response.json",
+    "validation": "validation.json",
+    "report": "report.md",
+    "trace": "trace.json",
+    "hardware": "hardware/"
+  }
+}

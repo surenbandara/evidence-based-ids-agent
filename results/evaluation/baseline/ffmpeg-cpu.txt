@@ -1,0 +1,1 @@
+ffmpeg CPU time while recording case 1 (HH:MM:SS): 00:00:19

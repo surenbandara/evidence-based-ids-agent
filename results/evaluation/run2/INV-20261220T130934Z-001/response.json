@@ -1,0 +1,63 @@
+{
+  "investigation_id": "INV-20261220T130934Z-001",
+  "case_id": "case-002810",
+  "query_category": "full_investigation",
+  "status": "incomplete",
+  "answer": "Evidence validation failed; the generated answer is an unverified draft. The flow case-002810 is classified as an attack, specifically a syn_flood attack. The model predicts a high likelihood of this attack with a score of 0.9946. The observed behaviour includes a connection state of 'RSTO' and a history of 'ShR', which are characteristic of syn_flood attacks. The TreeSHAP analysis shows that the 'history' feature is the most significant contributor to the prediction, with a SHAP value of 0.2015. Based on the MITRE ATT&CK T1046 technique, this attack involves network service discovery and prevention. Recommended responses include network segmentation and intrusion detection systems to mitigate the attack.",
+  "assessment": {
+    "decision": "attack",
+    "suspected_class": "syn_flood",
+    "severity": "high",
+    "model_prediction": {
+      "predicted_class": "syn_flood",
+      "score": 0.9946,
+      "evidence_ids": [
+        "EV-0002",
+        "EV-0004",
+        "EV-0006",
+        "EV-0008"
+      ]
+    },
+    "observed_behaviour": [
+      {
+        "claim": "The flow has a conn_state of 'RSTO' and a history of 'ShR', which are characteristic of a syn_flood attack.",
+        "evidence_ids": [
+          "EV-0004"
+        ]
+      }
+    ],
+    "model_explanation": [
+      {
+        "feature": "history",
+        "value": "ShR",
+        "shap": 0.2015,
+        "direction": "towards",
+        "claim": "The 'history' feature contributes to the prediction by indicating the sequence of packets, which is a key indicator of a syn_flood attack.",
+        "evidence_ids": [
+          "EV-0008"
+        ]
+      }
+    ],
+    "scientific_justification": [
+      {
+        "claim": "The MITRE ATT&CK T1046 technique describes network service discovery and prevention, which includes syn_flood attacks.",
+        "evidence_ids": [
+          "EV-0011"
+        ],
+        "source_citations": []
+      }
+    ],
+    "alternative_explanations": [],
+    "conflicting_evidence": [],
+    "uncertainty": "none",
+    "recommended_response": "Implement network segmentation, use intrusion detection systems, and monitor for unusual network activity."
+  },
+  "findings": [],
+  "limitations": [
+    "The model's prediction is based on the training data, which may not cover all possible attack scenarios."
+  ],
+  "missing_evidence": [
+    "The exact details of the attack's methodology are not provided.",
+    "The exact impact of the attack on the network is not quantified."
+  ]
+}

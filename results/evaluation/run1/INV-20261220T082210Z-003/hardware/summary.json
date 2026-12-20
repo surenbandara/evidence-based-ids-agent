@@ -1,0 +1,211 @@
+{
+  "session_id": "20261220T082210Z",
+  "run": 3,
+  "question": "Investigate flow case-019846. Is it benign or an attack? Justify your decision with evidence and recommend a response.",
+  "pids": [
+    98716
+  ],
+  "started_at": "2026-12-20T09:08:08.546+00:00",
+  "duration_s": 404.772,
+  "interval_s": 0.5,
+  "samples": 810,
+  "cpu_cores": 12,
+  "cpu_temp_sensor": "coretemp/Package id 0",
+  "cpu_temp_high_c": 100.0,
+  "steps": [
+    {
+      "name": "LLM",
+      "start": 0.013,
+      "end": 22.412
+    },
+    {
+      "name": "query_flows",
+      "start": 22.413,
+      "end": 22.413
+    },
+    {
+      "name": "LLM",
+      "start": 22.414,
+      "end": 42.942
+    },
+    {
+      "name": "inspect_traffic",
+      "start": 42.943,
+      "end": 42.943
+    },
+    {
+      "name": "LLM",
+      "start": 42.944,
+      "end": 73.959
+    },
+    {
+      "name": "run_detector",
+      "start": 73.959,
+      "end": 73.968
+    },
+    {
+      "name": "LLM",
+      "start": 73.969,
+      "end": 146.838
+    },
+    {
+      "name": "LLM",
+      "start": 146.84,
+      "end": 192.364
+    },
+    {
+      "name": "LLM",
+      "start": 192.364,
+      "end": 270.089
+    },
+    {
+      "name": "LLM",
+      "start": 270.091,
+      "end": 320.732
+    },
+    {
+      "name": "LLM",
+      "start": 320.733,
+      "end": 404.75
+    },
+    {
+      "name": "prepare",
+      "start": 0.0,
+      "end": 0.003
+    },
+    {
+      "name": "validate",
+      "start": 404.75,
+      "end": 404.752
+    },
+    {
+      "name": "report",
+      "start": 404.752,
+      "end": 404.752
+    }
+  ],
+  "images": [
+    "cpu_percent.png",
+    "cpu_per_core.png",
+    "cpu_temp.png",
+    "throttling.png",
+    "cpu_freq.png",
+    "ram.png",
+    "power.png",
+    "energy_by_step.png",
+    "disk_io.png"
+  ],
+  "conditions": {
+    "start": {
+      "power_source": "mains",
+      "battery_pct": 29,
+      "cpu_governor": "powersave",
+      "energy_performance_preference": "balance_performance",
+      "turbo": true
+    },
+    "end": {
+      "power_source": "mains",
+      "battery_pct": 36,
+      "cpu_governor": "powersave",
+      "energy_performance_preference": "balance_performance",
+      "turbo": true
+    }
+  },
+  "throttling": {
+    "package_events": 0,
+    "package_ms": 0,
+    "core_events": 0,
+    "cores_throttled": 0,
+    "worst_core_ms": 0
+  },
+  "battery_energy": null,
+  "energy": {
+    "cpu": "measured by RAPL",
+    "ram": "estimated: 10 W",
+    "codecarbon_cpu_mode": "intel_rapl",
+    "country_iso_code": "LKA",
+    "pue": 1.0,
+    "measured_s": 404.772,
+    "cpu_j": 6077.69,
+    "ram_j": 4045.1,
+    "total_j": 10122.79,
+    "total_wh": 2.81188,
+    "co2_g": 0.9259,
+    "by_step": {
+      "LLM": {
+        "j": 10121.34,
+        "share": 0.9999,
+        "co2_g": 0.92576
+      },
+      "other": {
+        "j": 1.09,
+        "share": 0.0001,
+        "co2_g": 0.0001
+      },
+      "run_detector": {
+        "j": 0.22,
+        "share": 0.0,
+        "co2_g": 2e-05
+      },
+      "prepare": {
+        "j": 0.08,
+        "share": 0.0,
+        "co2_g": 1e-05
+      },
+      "validate": {
+        "j": 0.05,
+        "share": 0.0,
+        "co2_g": 0.0
+      }
+    }
+  },
+  "proc_cpu_pct": {
+    "mean": 668.24,
+    "max": 1204.4
+  },
+  "machine_cpu_pct": {
+    "mean": 682.37,
+    "max": 1200.0
+  },
+  "background_cpu_pct": {
+    "mean": 14.43,
+    "max": 240.7
+  },
+  "cpu_temp_c": {
+    "mean": 73.85,
+    "max": 76.0
+  },
+  "throttle_ms": {
+    "mean": 0.0,
+    "max": 0
+  },
+  "cpu_freq_mhz": {
+    "mean": 1699.46,
+    "max": 2409
+  },
+  "proc_rss_gib": {
+    "mean": 3.19,
+    "max": 3.199
+  },
+  "machine_ram_used_gib": {
+    "mean": 10.36,
+    "max": 10.418
+  },
+  "proc_read_mbps": {
+    "mean": 0.0,
+    "max": 0.0
+  },
+  "proc_write_mbps": {
+    "mean": 0.0,
+    "max": 0.244
+  },
+  "battery_w": null,
+  "cpu_power_w": {
+    "mean": 15.01,
+    "max": 25.11
+  },
+  "ram_power_w": {
+    "mean": 9.99,
+    "max": 10.0
+  }
+}

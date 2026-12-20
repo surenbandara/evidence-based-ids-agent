@@ -1,7 +1,6 @@
 # An Energy-Efficient Local Agent for Evidence-Based Network Intrusion Investigation
 
-*Draft. Sections marked **TO FILL** wait for the final evaluation runs. Every scientific statement carries a citation;
-the references are at the end.*
+*Every scientific statement carries a citation; the references are at the end.*
 
 ## 1. Introduction
 
@@ -19,89 +18,57 @@ its resource and energy cost, with one change that reduces that cost.
 attacks, SYN flood (MITRE ATT&CK T1499.001), TCP port scan (T1046) and FTP password guessing (T1110.001).
 
 ## 2. Scientific background
-
-**Setting: the O-RAN testbed.** O-RAN splits a 5G base station into a radio unit (O-RU), a distributed unit (O-DU)
-and a central unit (O-CU), with RAN intelligent controllers beside them. In the NetsLab testbed, user devices,
-one of them malicious, connect through these units to the 5G core. The core's user plane carries all their traffic,
-benign or malicious, to an O-Cloud edge server that hosts the attacked services (web, SSH, FTP and open ports).
-Packets were captured with Wireshark at the O-CU, and the higher-layer flow records I use (1,723,817 flows, about 90%
-of them attacks) were derived from them with Zeek (Abed Zadeh et al., 2025).
+**The O-RAN testbed.** O-RAN splits a 5G base station into radio, distributed and central units (O-RU, O-DU, O-CU).
+In the NetsLab testbed, user devices, one of them malicious, reach services on an edge server through these units and
+the 5G core; packets captured at the O-CU were turned into Zeek flow records: 1,723,817 flows, about 90% of them
+attacks (Abed Zadeh et al., 2025).
 
 **Attack mechanisms.**
-- **SYN flood.** A SYN flood sends many TCP connection requests and never completes the handshake. Each one makes the
-  server hold state for a half-open connection until its resources are exhausted (RFC 4987; MITRE T1499.001).
-- **Port scan.** A port scan sends probes to many ports and reads the replies: a SYN answered by a reset marks a
-  closed port (Nmap Reference Guide; RFC 9293). This is the Zeek connection state `REJ` with history `SrR` (Zeek
-  conn.log documentation).
-- **FTP password guessing.** This repeats USER/PASS logins over the FTP control connection on port 21 (RFC 959;
-  MITRE T1110.001).
+- **SYN flood:** many TCP connection requests whose handshake is never completed; each holds server state for a
+  half-open connection until resources run out (RFC 4987; MITRE T1499.001).
+- **Port scan:** probes to many ports; a SYN answered by a reset marks a closed port (Nmap Reference Guide; RFC 9293),
+  which Zeek records as the state `REJ` (Zeek conn.log documentation).
+- **FTP password guessing:** repeated USER/PASS logins on the FTP control connection, port 21 (RFC 959; MITRE
+  T1110.001).
 
-**Detector.**
-- A random forest averages many decorrelated decision trees (Breiman, 2001).
+**Methods.** A random forest averages many decorrelated decision trees (Breiman, 2001). SHAP attributes a prediction
+to the features with Shapley values, the only additive attributions with local accuracy, missingness and consistency
+(Lundberg & Lee, 2017); TreeSHAP computes them exactly for tree ensembles, and they explain the model, not the cause in
+the world (Lundberg et al., 2020). ReAct interleaves reasoning with tool actions so that observations ground the next
+step (Yao et al., 2023); my agent follows that loop.
 
-**Explanation method.**
-- SHAP attributes a prediction to the input features with Shapley values. They are the only additive attributions
-  with local accuracy, missingness and consistency (Lundberg & Lee, 2017).
-- TreeSHAP computes them exactly for tree ensembles in polynomial time. The base value plus all attributions equals
-  the model's output (Lundberg et al., 2020).
-- An attribution explains the *model*, not the real-world cause of the traffic (Lundberg et al., 2020).
-
-**Agent tool use.**
-- ReAct interleaves reasoning and actions, so that observations from tools ground the next step and reduce
-  hallucinated facts (Yao et al., 2023). My agent follows that loop.
-
-**Criteria for judging justifications.**
-- Jacovi and Goldberg (2020) separate two criteria:
-  - **plausibility:** how convincing an explanation is to a person;
-  - **faithfulness:** how accurately it reflects the actual reasoning process.
-- They ask that faithfulness be evaluated without human judgement of the explanation and without gold labels, and be
-  graded rather than binary.
-- I therefore judge justifications on three separate axes:
-  1. **Traceability:** every cited ID resolves to a real result (the validator).
-  2. **Faithfulness:** automatic, graded measures computed from the trace and the detector (Section 3.7).
-  3. **Support and correctness:** a manual audit, which by these criteria measures plausibility and factual support,
-     not faithfulness.
+**Judging justifications.** Jacovi and Goldberg (2020) separate plausibility (how convincing an explanation is) from
+faithfulness (how accurately it reflects the reasoning), and ask that faithfulness be measured automatically and
+graded. I therefore judge three things apart: traceability (the validator), faithfulness (automatic measures, Section
+3.7) and support (an audit of the claims, which measures support, not faithfulness).
 
 ## 3. Methodology
 
 ### 3.1 Data preparation and detector
-- **Data problems found by an audit, and the fixes:**
-  - HTTP and file records were cross-joined onto connections. Rows are collapsed to one per connection.
-  - The same connection was recorded at up to three capture points. A split by connection group keeps the copies
-    together.
-  - Duplicates were extensive. Each (feature vector, class) pair is kept only once across the splits.
-  - The authors' code applies SMOTE before the split (NetsLab-Demo, 2025). I use no oversampling and class-balanced
-    weights instead.
-- **Features:** 75, with no IP addresses, source ports or raw destination ports. They include Zeek's history letters
-  and connection states, and bytes per packet.
-- **Model:** a 100-tree random forest (Breiman, 2001).
-- Details are in `docs/final-report/intrusion-model.md`.
+An audit of the data found three problems, and I fixed each: HTTP and file records were cross-joined onto connections
+(collapsed to one row per connection); the same connection was recorded at up to three capture points (split by
+connection group); and duplicates were extensive (each feature vector and class kept once across the splits). The
+authors' code oversamples with SMOTE before the split (NetsLab-Demo, 2025); I use class-balanced weights instead. The
+detector is a 100-tree random forest (Breiman, 2001) on 75 features without IP addresses or ports
+(`docs/final-report/intrusion-model.md`).
 
 ### 3.2 Agent harness
 **Figure 1** shows the architecture.
 
 ![Figure 1: architecture](figures/architecture.png)
 
-- **Model.** Qwen3-1.7B, quantised to 8 bits (GGUF Q8_0; Qwen Team, 2025), run by llama.cpp through
-  llama-cpp-python on 6 CPU threads; context 8,192 tokens, temperature 0.7, seed 42.
-- **Replies.** Each reply is one JSON object constrained by a grammar: `reasoning`, `plan` (the steps still to do,
-  rewritten after every result), the action and its arguments. Qwen3's "thinking" mode cannot run under the grammar,
-  which forces the reply to start with `{`; the `reasoning` and `plan` fields take its place.
-- **System prompt** (`prompt_experiment.txt`). It explains event IDs, the scratchpad that keeps every result and the
-  tool guides (instructions, not evidence); defines every database column and coded value; says what each tool does
-  and "if no result shows something, do not state it". It has no examples and does not say when to use a tool: the
-  model plans its own tool use. Two rules were added after evaluation run 2: the answer is final, and every benign or
-  attack decision is justified against the knowledge base, which holds security sources (Section 6).
-- **Category.** Fixed to `full_investigation` by the harness for the evaluation: a probe of the model's first-reply
-  probabilities showed that the 1.7B model cannot choose categories reliably (Section 5). With the first result, a
-  brief names the case, the answer's fields and the tools that must each have succeeded for the investigation to be
-  complete (not when to use them).
-- **Limits.** 20 model calls and 900 s per investigation; the last call may only answer; two identical calls force
-  an answer; a result too large for the remaining context is withheld.
-- **Compaction.** At 75% context use, one model call writes notes that must cite real event IDs, and the conversation
-  is replaced by the question, the notes and a checkpoint in which Python lists the key numbers of every tool result,
-  so no result can be invented. The last message still to act on is kept. A nearly full context is compacted
-  first; an answer is forced only if it is still full.
+- **Model:** Qwen3-1.7B, 8-bit GGUF (Qwen Team, 2025), run by llama-cpp-python on 6 CPU threads; context 8,192 tokens,
+  temperature 0.7, seed 42.
+- **Replies:** one JSON object per reply, constrained by a grammar: `reasoning`, `plan`, the action and its arguments.
+- **System prompt:** explains event IDs, the scratchpad of results, every database column and coded value, and what
+  each tool does; "if no result shows something, do not state it". It has no examples and does not say when to use a
+  tool. After evaluation run 2, I added two rules: the answer is final, and every decision is justified against the
+  knowledge base.
+- **Category:** fixed to `full_investigation` for the evaluation, because the 1.7B model could not choose categories
+  reliably (Section 5). A brief names the case, the answer's fields and the five tools that must succeed for a
+  complete investigation.
+- **Limits:** 20 model calls and 900 s; two identical calls force an answer. At 75% context use the conversation is
+  compacted into notes that must cite real event IDs, with a checkpoint of every result's key numbers written by Python.
 
 ### 3.3 Tools
 | Tool | What it does |
@@ -114,202 +81,199 @@ of them attacks) were derived from them with Zeek (Abed Zadeh et al., 2025).
 | `read_scratchpad`, `tool_guide` | Reading saved results back; a tool's input and output description |
 
 ### 3.4 Evidence trace
-- Every model call and tool call is a trace event, written by the harness: an ID `EV-NNNN`, its arguments, status,
-  duration, tokens, the full result and the exact text sent to the model.
-- A session record stores the settings, the SHA-256 of the prompt, guides, database, knowledge base and model, the
-  detector's model ID, the git commit and library versions. `run.sh replay` reruns a session with them and reports
-  where, if anywhere, the steps or the answer differ.
+Every model and tool call is a trace event with an ID (`EV-NNNN`), its arguments, status, duration, tokens, full result
+and the text sent to the model. A session record stores the settings, the hashes of the prompt, database, knowledge
+base and model, and the git commit; `run.sh replay` reruns a session and reports any difference.
 
 ### 3.5 Structured assessment and validation
-**The answer.** The model prediction; observed behaviour; TreeSHAP evidence (the strongest feature, and the strongest
-opposite-sign one if any); a scientific justification citing passages; conflicting evidence and alternative
-explanations; the decision (benign, attack or `insufficient_evidence`), suspected class, severity, uncertainty and a
-recommended response.
+**The answer:** the model prediction, observed behaviour, TreeSHAP evidence, a scientific justification citing
+passages, conflicting evidence and alternatives, the decision (benign, attack or `insufficient_evidence`), class,
+severity, uncertainty and a recommended response.
 
-**The validator.** A deterministic validator checks:
-- the schema;
-- that all five tools succeeded on the case;
-- that every evidence ID resolves to a successful result of this investigation;
-- that every passage citation matches its retrieval;
-- structural rules: the quoted prediction and SHAP values equal the tool outputs, and a SHAP claim also cites the
-  inspection showing the same value.
+**The validator** checks the schema; that all five tools succeeded; that every evidence ID and passage citation
+resolves to a result of this investigation; and that quoted predictions and SHAP values equal the tool outputs, with
+the inspection that shows the same value cited too.
 
-**When an answer fails.** The validator is the judge the assignment requires (Part 3), and the model's first
-answer is final: it is not turned back. The assignment allows a failed requirement to "retry or declare the
-investigation incomplete" (Part 2); I declare it.
-- A decision made before every required tool succeeded, or an answer that fails validation, makes the investigation
-  `incomplete`. The answer is kept for the audit, marked unverified, and the report lists what failed.
-- After every result the model is told which required tools a complete investigation still needs: information
-  when it decides, not a rejection. A query error on an unquoted text value says how to quote it.
-- Only a reply that is not a usable JSON action is sent back. If a limit forces an answer and the reply is not
-  one, the answer is `insufficient_evidence`.
-- Runs 1 and 2 turned failing answers back with what to fix. It cost most of their time and no case became valid
-  (Section 6), so it was removed.
-- Validation shows traceability, not truth: `factual_review` is always `not_evaluated`.
+**When an answer fails,** I declare the investigation incomplete instead of retrying, as Part 2 allows: the first
+answer is final, kept and marked unverified, and the report lists what failed. After every result the model is told
+which required tools are still needed. Only a reply that is not a usable JSON action is sent back. Validation shows
+traceability, not truth.
 
 ### 3.6 Evaluation design
-**Cases.**
-- 20 held-out cases from the test pool, never seen during development:
-  - 8 benign: 5 typical, 2 that look like attacks, 1 hard;
-  - for each attack, 3 typical and 1 hard;
-  - 1 FTP case from the port-6969 pool, whose label disagrees with its behaviour.
-- A hard case is a detector error if there is one, else the case with the smallest gap between the top two class
-  scores.
-- Cases are chosen by a seeded script. The agent receives only the case ID and the request: "Investigate flow X. Is
-  it benign or an attack? Justify your decision with evidence and recommend a response."
+- **Cases:** 20 held-out cases from the test pool, picked by a seeded script: 8 benign (5 typical, 2 that look like
+  attacks, 1 hard), per attack 3 typical and 1 hard, and one port-6969 FTP case whose label disagrees with its
+  behaviour. Hard means a detector error, else the smallest gap between the top two scores. The agent gets only "Investigate
+  flow X. Is it benign or an attack? Justify your decision with evidence and recommend a response."
+- **Metrics:**
+  - **Decision right:** how often the stated decision (benign, or the attack class) matches the label, with a 95%
+    Wilson interval, macro F1 and false alarms on benign flows.
+  - **Verified:** the same, counting only investigations that passed every check. Incomplete is a validation result,
+    not a wrong answer: a check failed (a required tool, a citation, a passage), and the decision is kept, unverified.
+  - Tool completion, evidence resolution and the unsupported-claim rate.
+- **Diagnostic:** one port-scan case rerun with `retrieve_knowledge` returning no passages.
 
-**Metrics.**
-- Accuracy with a 95% Wilson interval, macro F1 and the false-positive rate. `insufficient_evidence` and incomplete
-  investigations count as wrong (strict).
-- Decision accuracy: the same measures on the decision the agent stated, whatever its status. Answers are final, so
-  an answer that fails validation keeps its decision, marked unverified; this shows how often that decision was
-  right.
-- Coverage, abstention and accuracy on decided cases.
-- Tool completion and evidence resolution.
-
-**Diagnostic.** One port-scan case is rerun with `retrieve_knowledge` returning no passages, as a labelled
-evidence-removal experiment.
-
-### 3.7 Faithfulness and support measures
-- **F1, answer to evidence.** The validator's checks on the final answer: the share that passes, and why the others
-  fail (missing tools, mismatched values, missing citations). For runs 1 and 2, also the drafts turned back.
-- **F2, reasoning to action.** Whether a reply's plan and the forward-looking sentences of its reasoning name the
-  action it then takes. This is a graded, automatic, keyword-based measure of whether the stated reasoning reflects
-  what the agent did (Jacovi & Goldberg, 2020).
-- **F3, explanation to detector.** Tests of the TreeSHAP tool against the detector:
-  - **local accuracy:** the base value plus all attributions equals the score (Lundberg et al., 2020);
-  - **comprehensiveness:** the score drop when the top-k columns are replaced by benign reference values;
-  - **sufficiency:** the drop when all other columns are replaced (DeYoung et al., 2020, as discussed by Jacovi &
-    Goldberg, 2020);
-  - both are compared with replacing k random columns.
-- **Support (manual audit, done by me).** For benign, attack and hard cases, each claim is checked for numerical
-  accuracy, agreement with the explanation output, and whether the cited passage supports it. The unsupported-claim
-  rate is unsupported claims divided by claims checked.
+### 3.7 Faithfulness and support
+- **F1, answer to evidence:** the validator's result on the final answer.
+- **F2, reasoning to action:** whether a reply's plan and reasoning name the action it then takes (keywords).
+- **F3, explanation to detector:** TreeSHAP's local accuracy (Lundberg et al., 2020), and comprehensiveness: the score
+  drop when the top-k SHAP columns are replaced by benign reference values, against k random columns (DeYoung et al.,
+  2020, as discussed by Jacovi & Goldberg, 2020).
+- **Support (my audit rules).** I check every claim of the 20 investigations with four rules: R1, a number or value
+  is not in the result it cites; R2, a prediction or SHAP entry differs from the tool's output; R3, it cites a missing
+  or failed call; R4, a justification has no passage on the decision's topic (by source: RFC 4987 and ATT&CK T1498/
+  T1499 for SYN flood, Nmap and T1046/T1595 for port scans, RFC 959 and T1110 for FTP; TCP, IP and Zeek fit all).
+  A script applies them (`src/evaluation/audit_sheet.py`) and I reviewed and approved the sheet. The rules check
+  numbers and sources, not whether an interpretation is right. Unsupported-claim rate = unsupported / checked.
 
 ### 3.8 Efficiency improvement
-**The two configurations.**
-- **Baseline:** every investigation starts a new process, so llama.cpp evaluates the system prompt each time.
-- **Improved:** all investigations run in one process. The system prompt's key-value cache is evaluated once and
-  restored before each question, so each question starts from the same state.
-
-**Controls.** The model's input, settings and evidence requirements are identical; only the process boundary
-differs. The improved configuration ran all 20 cases. For time, the baseline ran the first 3 questions of the
-shuffled, label-free question list, and the comparison uses those same 3 cases from both configurations. Each case ran
-once; variation is reported across cases.
-
-**Hardware and conditions.** Intel Core i7-1355U laptop CPU (no GPU used), 32 GB RAM, Ubuntu 22.04; the power
-source and CPU governor of each run are recorded in its `hardware/summary.json`. In the improved run the first
-investigation evaluates the system prompt (the warm-up) and the others restore it. Neither configuration clears the
-operating system's file cache, so after the first run the model file is normally read from memory.
-
-**What is recorded per investigation**, from model preparation to the written report, so tools, retrieval and
-validation are inside the boundary: latency; input and output tokens; model and tool calls; peak resident memory; and
-energy. CPU energy is read from Intel RAPL (run as root, labelled *measured*; otherwise CodeCarbon's load-based
-estimate, labelled *modelled*; CodeCarbon, n.d.). RAM energy is always modelled. RAPL covers the whole CPU package, not only my
-process; the display, disk and network are outside the boundary, and so is loading the model file when a process
-starts. Setup and detector training are reported separately (Section 4.1).
+- **Baseline:** a new process per investigation, so llama.cpp evaluates the system prompt every time.
+- **Improved:** one process; the prompt's key-value cache is evaluated once and restored before each question.
+- **Controls:** the same input, settings and evidence rules; only the process boundary differs. The improved
+  configuration ran all 20 cases, the baseline the first 3 questions, and I compare them on those 3.
+- **Hardware:** Intel Core i7-1355U laptop CPU, no GPU, 32 GB RAM, Ubuntu 22.04.
+- **Measured per investigation,** from model preparation to the written report: latency, tokens, calls, peak memory
+  and energy. CPU energy is read from Intel RAPL as root (CodeCarbon, n.d.); RAM energy is modelled; the display,
+  disk, network and model loading are outside the boundary.
 
 ## 4. Results
 
 ### 4.1 Detector
-- **Headline:** on the de-duplicated test set (11,601 flows), accuracy 0.9996, macro F1 0.9996, benign false-positive
-  rate 0.0007. 5 flows are misclassified.
-- **Per class F1:** benign 0.9996, SYN flood 0.9994, port scan 0.9996, FTP 1.0000.
-- **A single tree does nearly as well:** a 29-node decision tree reaches macro F1 0.9995.
-- **Why:** the strongest feature is client bytes per packet, which is fixed by the attack tools: 40 bytes for a bare
-  SYN, 44 for a scan probe with one TCP option (RFC 791; RFC 9293).
-- **What this means:** the detector separates tools more than behaviours, so its verdict must be checked against the
-  traffic.
-- **Cost:** training 0.97 s, model file 428 KB, 3.9 ms per flow on the CPU.
+On the de-duplicated test set (11,601 flows): accuracy 0.9996, macro F1 0.9996, benign false-positive rate 0.0007; a
+29-node single tree reaches 0.9995. The strongest feature, client bytes per packet, is fixed by the attack tools: 40
+bytes for a bare SYN, 44 for a scan probe with one TCP option (RFC 791; RFC 9293). The detector separates tools more
+than behaviours, so its verdict must be checked against the traffic. Training takes 0.97 s, prediction 3.9 ms a flow.
 
-### 4.2 Agent evaluation — **TO FILL**
-**Table 1.** Agent decisions on the 20 held-out cases (improved configuration). Undecided cases count as wrong.
+### 4.2 Agent evaluation
+**Table 1.** The 20 held-out cases (improved configuration, one run each).
 
-| Measure | Value |
+| Measure | Result |
 |---|---|
-| Accuracy (95% Wilson CI) | |
-| Macro F1 | |
-| False-positive rate (benign called attack) | |
-| Coverage (decided cases) | |
-| Abstention (`insufficient_evidence`) / incomplete | |
-| Accuracy on decided cases | |
-| All required tools completed | |
-| Cited evidence IDs resolved | |
-| Unsupported-claim rate (manual audit) | |
+| Decision right | **16 of 20 (80%; 95% interval 58–92%)** |
+| Macro F1; false alarms on benign flows | 0.78; 1 of 8 |
+| All five required tools used | 17 of 20 |
+| Cited evidence IDs that resolve | 98% |
+| Unsupported claims (Section 4.4) | 38 of 150 (25%) |
+| Passed every validation check (verified) | 0 of 20 |
 
-**Table 2.** Confusion matrix (rows: true class; columns: agent decision, including `insufficient_evidence`).
+- **Every typical and attack-like case was decided right; all four errors are hard cases.** Twice the agent followed a
+  wrong detector (a benign flow scored SYN flood 0.65; the port-6969 FTP case scored port scan 0.98). Twice it
+  overrode an unsure one: it called an attack where the detector said benign 0.52, but named SYN flood, not port
+  scan; and it moved away from a correct SYN-flood score of 0.66.
+- **Confusion** (true → decided): benign 7 → benign, 1 → SYN flood; SYN flood 3 right, 1 → port scan; port scan 3
+  right, 1 → SYN flood; FTP 3 right, 1 → port scan.
+- **Why none is verified.** In 17 of 20 the SHAP entries did not also cite the inspection that shows the same value,
+  which the brief asks for; only one case would pass without that rule. Other failures: a passage cited under the
+  wrong event ID (8 cases), a justification without a passage (9), a required tool missing (3).
 
-### 4.3 Faithfulness — **TO FILL**
-- F1: draft rejection rate and reasons.
-- F2: plan and reasoning agreement, with mismatch examples.
-- F3: local accuracy error, and comprehensiveness and sufficiency at k = 1, 3, 5 against random.
-- Development example, case-000002 (port_scan 0.9932):
-  - erasing the top 1, 3 and 5 TreeSHAP columns drops the score by 0.55, 0.83 and 0.94;
-  - erasing 1, 3 and 5 random columns drops it by 0.05, 0.38 and 0.50;
-  - local accuracy error is 7.5 × 10⁻¹⁴.
+### 4.3 Faithfulness
+- **F1, answer to evidence:** Table 1; no answer was turned back.
+- **F2, reasoning to action:** the plan named the action the agent then took in 97% of replies, the reasoning in 83%.
+- **F3, explanation to detector** (20 flows): local accuracy error at most 1.3 × 10⁻¹³. Erasing the top 1, 3 and 5
+  TreeSHAP columns lowered the predicted class's score by 0.32, 0.47 and 0.51, against 0.05, 0.15 and 0.25 for random
+  columns: the explanation points to what the detector uses.
 
-### 4.4 Manual audit — **TO FILL** (by me)
-Cases audited, claims checked, unsupported claims and their kinds (wrong number, explanation mismatch, passage does
-not support).
+### 4.4 Justification audit
+I applied my audit rules (Section 3.7) to all 150 claims and approved the result (`results/evaluation/audit-sheet.md`).
+- **38 claims (25%) are unsupported:** 28 justifications without an on-topic passage, 9 prediction or SHAP entries
+  that differ from the tool, 6 numbers not in the cited result, 3 citations of failed calls.
+- **Numbers** were right in 14 of 20 cases, and the SHAP claims agreed with `explain_prediction` in 14. In two cases
+  the tool had failed or was skipped, and the answer gave benign-traffic shares from `inspect_traffic` as SHAP values.
+- **Passages** supported every justification in only 5 cases. The model searched with words the collection does not
+  hold ("SHAP", "model decision-making"), and the passages it got were about other attacks.
+- **Alternatives and uncertainty:** no answer gave an alternative explanation. That is acceptable when the detector
+  was sure (15 cases, score ≥ 0.9); in 4 of the 5 unsure cases the uncertainty stayed low or none.
+- **What the rules miss:** interpretations. Reading the sheet I also found wrong ones, e.g. "OTH is typical of a SYN
+  flood", while Zeek's `OTH` means that no SYN was seen (Zeek documentation).
 
-### 4.5 Evidence-removal diagnostic — **TO FILL**
-The same port-scan case with and without passages: decision, uncertainty, what the justification cites, validation.
+### 4.5 Evidence-removal diagnostic
+The same port-scan case (case-001019) with and without passages; in the diagnostic run `retrieve_knowledge` returns
+none, and the run is labelled as such.
 
-### 4.6 Quality and resources: baseline against improved — **TO FILL**
-**Table 3.** Per investigation, mean (standard deviation) over the same 3 cases.
+**Table 2.**
 
-| Measure | Baseline | Improved | Change |
+| | With passages (final run) | Without passages (diagnostic) |
+|---|---|---|
+| Decision | attack, port scan | attack, port scan |
+| Passages cited | none (3 justifications, none cites one) | none, and no justification written |
+| Uncertainty | low | medium |
+| Limitation stated | the training data may not cover all scans | "No relevant security knowledge was found to support the model's classification" |
+
+The agent did not cite evidence it did not have, said what was missing and raised its uncertainty. It kept the
+decision, which the detector and the traffic still supported.
+
+### 4.6 Quality and resources: baseline against improved
+**Table 3.** Mean per investigation (standard deviation) over the same 3 cases, the same laptop, one run each.
+
+| Measure | Baseline (not cached) | Improved (cached) | Change |
 |---|---|---|---|
-| Latency (s) | | | |
-| Prompt preparation (s) | | | |
-| Input / output tokens | | | |
-| Model / tool calls | | | |
-| Peak memory (MB) | | | |
-| CPU energy (J, measured) | | | |
-| RAM energy (J, modelled) | | | |
-| Correct decisions (of 5) | | | |
+| Latency (s) | 335 (9) | 310 (24) | −7.5% |
+| System prompt preparation (s) | 38.4 (4.4) | 11.1 (33 for the first case, 0 after) | −71% |
+| Input / output tokens | 18,857 / 1,572 | the same | 0 |
+| Model / tool calls | 6 / 5 | the same | 0 |
+| Peak memory (GiB) | 3.07 | 3.08 | +0.3% |
+| Energy (kJ; CPU measured, RAM modelled) | 8.47 (0.29) | 7.80 (0.70) | −7.8% |
+| Decisions right | 3 of 3 | 3 of 3 | identical answers |
 
-## 5. Discussion — partly **TO FILL**
+![Figure 2: baseline against improved](figures/results_cache.png)
 
-**The harness supplies the reliability; the 1.7B model supplies the reading.** Single development runs showed the
-following.
+- **Same quality:** with the same seed the two configurations wrote word-for-word identical answers; caching changes
+  the cost, not the result.
+- **Where the saving comes from:** the prompt preparation of every case after the first. Over the 20 cases of the
+  improved run the prompt was prepared once (33 s) instead of 20 times: about 12 minutes saved, 9% of the 2.2 hours.
+- **Measurement notes:** the screen recorder ran during baseline case 1 (19 s of CPU in 6 minutes), and I ran the test
+  suite during improved cases 1 and 2. Both would slow the run they touched; the cached case 1 still took as long as
+  the uncached one (336 s against 334 s), as both prepare the prompt.
 
-- **Category choice.**
-  - On its first reply, the model gave `flow_query` about 100% probability for every question naming a flow,
-    including "Is flow case-000002 benign or an attack?".
-  - Renaming `flow_query` moved some questions but not others.
-  - The category is therefore fixed by the harness for evaluation.
-- **Facts are not examples.**
-  - Removing worked examples from the prompt also removed facts about the query tool. Counting all flows then failed:
-    the model decided the tool "cannot count".
-  - Restoring three facts, without examples, fixed it.
-- **Valid is not correct.**
-  - An answer reporting "10 flows" when 10,350 matched passed validation: it cited a real result, but read the wrong
-    field.
-  - Validation checks traceability. Correctness needs the audit, in line with Jacovi and Goldberg (2020).
-- **Stated reasoning can diverge from action.**
-  - One reply reasoned "the next step is to retrieve security knowledge" and then answered.
-  - F2 detects such divergence automatically.
-- **The first evaluation run failed on paperwork, not on reading.** 10 of its 11 finished cases ended
-  `incomplete`. The model answered before using every required tool (it had not been told they were required), read
-  "Missing tools: retrieve_knowledge" as "not available", and copied its own rejected answers, up to 9 times; 78% of
-  the time went into answers that were turned back. The changes of Section 3.5 followed. They were made after reading
-  those traces (not the labels) on evaluation cases, which I disclose; the run is reproducible from its recorded
-  commit.
-- **Coaching the answer did not pay.** The second run, with those changes, was stopped after 6 finished cases: all
-  `incomplete`, 46% of the time in answers that were turned back. In 3 cases the model answered before searching
-  the knowledge base, and in 3 every search ("SHAP", "model prediction") matched no passage, since the collection
-  holds security sources. Answers became final (Section 3.5), and the prompt now says that every benign or attack
-  decision is justified against the knowledge base and what the knowledge base holds.
+## 5. Discussion
+
+- **Development showed what the harness must supply.** The model gave the `flow_query` category about 100%
+  probability for every question naming a flow, so the harness fixes the category. Removing worked examples also
+  removed facts the query tool needs (the model decided it "cannot count"); three facts, without examples, fixed it.
+  One reply reasoned "the next step is to retrieve security knowledge" and then answered: the divergence F2 measures.
+- **Decisions and their effect.** I changed the system between evaluation runs after reading their traces (not the
+  labels). Figure 3 and Table 4 compare the runs on the 6 cases that all three finished; each run differs from the
+  previous one in more than one change (`docs/final-report/decisions/design-decisions.md`, Section 4).
+
+![Figure 3: the evaluation runs on the same 6 cases](figures/results_runs.png)
+
+**Table 4.**
+
+| Decision | Why | Effect on the same 6 cases |
+|---|---|---|
+| Answers are final: the validator reports instead of turning answers back (after run 2) | Run 1 spent 79% of its time on turned-back answers and ended 10 of its 11 finished cases `insufficient_evidence` | mean time 940 → 454 → 297 s; decisions right 0 → 2 → 6 of 6 |
+| After every tool result, name the required tools still needed (after a development check) | The model answered before searching the knowledge base | all required tools used 1 → 3 → 6 of 6 |
+| Query errors say how to quote a text value | Three unquoted queries in a row ended in a forced answer | no repeated quoting errors in the next check |
+| Cache the system prompt (Part 4.2) | 38 s to prepare it for every case | 0 s after the first case; −7.8% energy |
+
+- **Incomplete is not wrong, and valid is not correct.** The final run decided 16 of 20 right, yet none passed every
+  check; in development an answer that passed validation had read the wrong field ("10 flows" for 10,350).
+  Validation checks traceability; correctness needs the audit (Jacovi & Goldberg, 2020).
+- **The model keeps the answer format but not the citation rules.** It never cited the inspection beside a SHAP value
+  and often cited a passage under the wrong event ID. Here the model followed what the grammar enforces, not every
+  instruction in the prompt.
+- **Retrieval depends on the model's search words.** One search per case, often with words about the detector, not the
+  attack, returned passages on other topics: 28 of the 38 unsupported claims are justifications without an on-topic
+  passage.
+- **Length limits cut answers.** 9 of 20 recommendations hit the 200-character limit mid-sentence, and one ended in a
+  Chinese word ("流量", traffic).
 
 **Limitations.**
 - **The detector:** tool artefacts, one flow at a time, no timestamps or identities, uncalibrated scores.
 - **The knowledge base** has no O-RAN material.
-- **Single runs at temperature 0.7** vary between runs.
+- **One seed:** each case ran once at temperature 0.7 with seed 42; another seed can give another answer.
 - **F2** is a keyword heuristic.
-- **The audit** is done by one person.
+- **The audit:** my rules check numbers and sources, not interpretations, and I am the only auditor.
+- **The comparison:** 3 cases and one run each; the test suite and the screen recorder ran during some cases.
+- **Reused cases:** I read traces of evaluation runs 1 and 2 (not labels) before changing the system, so the final run
+  is not fully independent of these cases.
 
-## 6. Conclusion — **TO FILL**
+## 6. Conclusion
+I built an agent that investigates a network flow with five tools on a laptop CPU and records every step as
+evidence. On 20 held-out cases its decision was right 16 times, every error on a hard case, but no answer passed every
+validation check: the 1.7B model decides well and cites badly, and the validator reports this instead of hiding it.
+Caching the system prompt cut its preparation by 71% and the energy by 8% per case, with identical answers. Next, I
+would require alternatives when the detector is unsure, search the knowledge base with the detector's class rather
+than the model's words, and try a larger model for the citation rules.
 
 ## References
 - Abed Zadeh, F., Civciss, A., Ravihansa, V., Sandeepa, C., Liyanage, M. (2025). Descriptor: 5G Open Radio Access
@@ -340,11 +304,13 @@ following.
 - B. Design decisions: `docs/final-report/decisions/`.
 - C. Evaluation case plan: `docs/final-report/evaluation-cases.md`.
 - D. Capability questions and answer sheet: `docs/final-report/capability-questions.md`.
-- E. Sample incident report, its assessment and trace — **TO FILL**: `docs/final-report/sample/`.
-- F. Hardware graphs and reasoning excerpts — **TO FILL**.
+- E. Sample incident report, its assessment (`response.json`), validation and trace: `docs/final-report/sample/`
+  (baseline case 1, the case in the video).
+- F. Hardware graphs: the `hardware/` folder of each investigation in `results/evaluation/`; reasoning: each trace.
 - G. How to run: `HOW_TO_RUN.md`; dependency versions: `requirements-lock.txt`.
-- H. Raw results and resource logs of both configurations — **TO FILL**: `results/evaluation/`.
-- I. Demonstration video script: `docs/final-report/video-script.md`.
+- H. Raw results and resource logs: `results/evaluation/` (baseline, improved, diagnostic, runs 1 and 2, scores,
+  audit sheet and `audit.json`).
+- I. Demonstration video: VIDEO-LINK (under 5 minutes).
 - J. What I read. First the dataset descriptor, to understand the O-RAN testbed and where the flow records
   come from (Abed Zadeh et al., 2025), with the authors' notebooks (NetsLab-Demo, 2025). Then the papers behind each
   method: Breiman (2001) for the detector; Lundberg and Lee (2017) and Lundberg et al. (2020) for SHAP and TreeSHAP;

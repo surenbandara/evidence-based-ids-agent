@@ -9,7 +9,8 @@ summary holds aggregates only.
 
 How undecided cases are counted (the author's choice): an investigation's predicted class is its decision (benign, or
 the suspected attack class). An insufficient_evidence decision, an incomplete or failed investigation, and a case with
-no run all count as "insufficient_evidence", which matches no true class: wrong in accuracy and macro F1. Coverage,
+no run all count as "insufficient_evidence", which matches no true class, so the strict (verified) accuracy and macro
+F1 do not credit them. Incomplete means a validation check failed, not that the decision is wrong. Coverage,
 abstention and incomplete rates are reported beside them, with the accuracy on decided cases only.
 Decision accuracy (decision_only) reads the decision the agent stated, whatever the investigation's status: from
 evaluation run 3 the first answer is final, and an answer that fails validation keeps its decision, marked unverified.
@@ -72,7 +73,7 @@ def wilson(k: int, n: int, z: float = 1.96) -> tuple[float, float]:
         return 0.0, 0.0
     p = k / n
     centre, half = p + z * z / (2 * n), z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n))
-    return (centre - half) / (1 + z * z / n), (centre + half) / (1 + z * z / n)
+    return max(0.0, (centre - half) / (1 + z * z / n)), min(1.0, (centre + half) / (1 + z * z / n))
 
 
 def _pick(cases: list[dict], runs: list[dict]) -> tuple[dict, list[str], list[str]]:

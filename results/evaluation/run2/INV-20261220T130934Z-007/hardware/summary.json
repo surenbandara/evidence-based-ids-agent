@@ -1,0 +1,131 @@
+{
+  "session_id": "20261220T130934Z",
+  "run": 7,
+  "question": "Investigate flow case-011831. Is it benign or an attack? Justify your decision with evidence and recommend a response.",
+  "pids": [
+    160072
+  ],
+  "started_at": "2026-12-20T13:55:10.835+00:00",
+  "duration_s": 25.873,
+  "interval_s": 0.5,
+  "samples": 52,
+  "cpu_cores": 12,
+  "cpu_temp_sensor": "coretemp/Package id 0",
+  "cpu_temp_high_c": 100.0,
+  "steps": [
+    {
+      "name": "prepare",
+      "start": -0.0,
+      "end": 0.011
+    }
+  ],
+  "images": [
+    "cpu_percent.png",
+    "cpu_per_core.png",
+    "cpu_temp.png",
+    "throttling.png",
+    "cpu_freq.png",
+    "ram.png",
+    "power.png",
+    "energy_by_step.png",
+    "disk_io.png"
+  ],
+  "conditions": {
+    "start": {
+      "power_source": "mains",
+      "battery_pct": 65,
+      "cpu_governor": "powersave",
+      "energy_performance_preference": "balance_performance",
+      "turbo": true
+    },
+    "end": {
+      "power_source": "mains",
+      "battery_pct": 66,
+      "cpu_governor": "powersave",
+      "energy_performance_preference": "balance_performance",
+      "turbo": true
+    }
+  },
+  "throttling": {
+    "package_events": 0,
+    "package_ms": 0,
+    "core_events": 0,
+    "cores_throttled": 0,
+    "worst_core_ms": 0
+  },
+  "battery_energy": null,
+  "energy": {
+    "cpu": "measured by RAPL",
+    "ram": "estimated: 10 W",
+    "codecarbon_cpu_mode": "intel_rapl",
+    "country_iso_code": "LKA",
+    "pue": 1.0,
+    "measured_s": 25.872,
+    "cpu_j": 389.28,
+    "ram_j": 258.54,
+    "total_j": 647.82,
+    "total_wh": 0.17995,
+    "co2_g": 0.05925,
+    "by_step": {
+      "other": {
+        "j": 647.55,
+        "share": 0.9996,
+        "co2_g": 0.05923
+      },
+      "prepare": {
+        "j": 0.27,
+        "share": 0.0004,
+        "co2_g": 2e-05
+      }
+    }
+  },
+  "proc_cpu_pct": {
+    "mean": 742.58,
+    "max": 1148.0
+  },
+  "machine_cpu_pct": {
+    "mean": 841.62,
+    "max": 1200.0
+  },
+  "background_cpu_pct": {
+    "mean": 99.04,
+    "max": 256.9
+  },
+  "cpu_temp_c": {
+    "mean": 74.19,
+    "max": 84.0
+  },
+  "throttle_ms": {
+    "mean": 0.0,
+    "max": 0
+  },
+  "cpu_freq_mhz": {
+    "mean": 1756.27,
+    "max": 2858
+  },
+  "proc_rss_gib": {
+    "mean": 3.15,
+    "max": 3.148
+  },
+  "machine_ram_used_gib": {
+    "mean": 10.19,
+    "max": 10.231
+  },
+  "proc_read_mbps": {
+    "mean": 0.0,
+    "max": 0.0
+  },
+  "proc_write_mbps": {
+    "mean": 0.0,
+    "max": 0.0
+  },
+  "battery_w": null,
+  "cpu_power_w": {
+    "mean": 15.04,
+    "max": 22.83
+  },
+  "ram_power_w": {
+    "mean": 9.99,
+    "max": 10.0
+  }
+}

@@ -1,0 +1,177 @@
+{
+ "name": "improved",
+ "scores": {
+  "n": 20,
+  "correct": 0,
+  "accuracy": 0.0,
+  "accuracy_ci95": [
+   -1.1641658116749259e-17,
+   0.1611301254949332
+  ],
+  "macro_f1": 0.0,
+  "per_class_f1": {
+   "benign": 0.0,
+   "syn_flood": 0.0,
+   "port_scan": 0.0,
+   "ftp_bruteforce": 0.0
+  },
+  "false_positive_rate": 0.0,
+  "coverage": 0.0,
+  "decided_accuracy": null,
+  "abstention_rate": 0.0,
+  "incomplete_rate": 1.0,
+  "decision_only": {
+   "correct": 16,
+   "accuracy": 0.8,
+   "accuracy_ci95": [
+    0.5839782779742402,
+    0.9193436467288001
+   ],
+   "macro_f1": 0.780952380952381,
+   "per_class_f1": {
+    "benign": 0.9333333333333333,
+    "syn_flood": 0.6666666666666666,
+    "port_scan": 0.6666666666666666,
+    "ftp_bruteforce": 0.8571428571428571
+   },
+   "false_positive_rate": 0.125,
+   "coverage": 1.0,
+   "decided_accuracy": 0.8,
+   "confusion": {
+    "benign": {
+     "benign": 7,
+     "syn_flood": 1
+    },
+    "syn_flood": {
+     "syn_flood": 3,
+     "port_scan": 1
+    },
+    "port_scan": {
+     "port_scan": 3,
+     "syn_flood": 1
+    },
+    "ftp_bruteforce": {
+     "ftp_bruteforce": 3,
+     "port_scan": 1
+    }
+   }
+  },
+  "tool_completion_rate": 0.85,
+  "structurally_valid_rate": 0.0,
+  "evidence_resolution": 0.9837837837837838,
+  "unsupported_claim_rate": 0.25333333333333335,
+  "confusion": {
+   "benign": {
+    "insufficient_evidence": 8
+   },
+   "syn_flood": {
+    "insufficient_evidence": 4
+   },
+   "port_scan": {
+    "insufficient_evidence": 4
+   },
+   "ftp_bruteforce": {
+    "insufficient_evidence": 4
+   }
+  },
+  "missing_runs": [],
+  "replaced_runs": [],
+  "diagnostic_runs": [],
+  "runs": {
+   "case-008144": "INV-20261220T143712Z-008",
+   "case-005062": "INV-20261220T143712Z-020",
+   "case-003697": "INV-20261220T143712Z-004",
+   "case-024007": "INV-20261220T143712Z-006",
+   "case-019246": "INV-20261220T143712Z-018",
+   "case-019846": "INV-20261220T143712Z-003",
+   "case-007355": "INV-20261220T143712Z-005",
+   "case-008684": "INV-20261220T143712Z-011",
+   "case-002810": "INV-20261220T143712Z-001",
+   "case-019132": "INV-20261220T143712Z-019",
+   "case-013670": "INV-20261220T143712Z-015",
+   "case-003021": "INV-20261220T143712Z-016",
+   "case-001019": "INV-20261220T143712Z-013",
+   "case-000940": "INV-20261220T143712Z-002",
+   "case-003155": "INV-20261220T143712Z-017",
+   "case-006728": "INV-20261220T143712Z-014",
+   "case-011212": "INV-20261220T143712Z-009",
+   "case-011831": "INV-20261220T143712Z-007",
+   "case-008353": "INV-20261220T143712Z-010",
+   "case-006323": "INV-20261220T143712Z-012"
+  }
+ },
+ "resources": {
+  "n": 20,
+  "seconds": {
+   "mean": 402.64,
+   "sd": 162.52177959309105,
+   "median": 324.9,
+   "min": 266.4,
+   "max": 837.2,
+   "total": 8052.799999999999
+  },
+  "prepare_s": {
+   "mean": 1.6669383999999998,
+   "sd": 7.411014082032899,
+   "median": 0.0088795,
+   "min": 0.004022,
+   "max": 33.15284,
+   "total": 33.338767999999995
+  },
+  "tokens_in": {
+   "mean": 23080.5,
+   "sd": 12202.910388401957,
+   "median": 19146.0,
+   "min": 18409.0,
+   "max": 73315.0,
+   "total": 461610.0
+  },
+  "tokens_out": {
+   "mean": 1739.05,
+   "sd": 621.7645920239725,
+   "median": 1548.0,
+   "min": 1267.0,
+   "max": 3867.0,
+   "total": 34781.0
+  },
+  "model_calls": {
+   "mean": 6.9,
+   "sd": 2.4899799195977463,
+   "median": 6.0,
+   "min": 6.0,
+   "max": 17.0,
+   "total": 138.0
+  },
+  "tool_calls": {
+   "mean": 5.75,
+   "sd": 2.2682012349227887,
+   "median": 5.0,
+   "min": 5.0,
+   "max": 15.0,
+   "total": 115.0
+  },
+  "peak_rss_gib": {
+   "mean": 3.101,
+   "sd": 0.01393216649189551,
+   "median": 3.1005000000000003,
+   "min": 3.075,
+   "max": 3.124,
+   "total": 62.02
+  },
+  "energy_j": {
+   "mean": 9082.733499999998,
+   "sd": 3465.1138055576257,
+   "median": 7931.9400000000005,
+   "min": 6657.23,
+   "max": 20922.67,
+   "total": 181654.67
+  },
+  "energy_methods": [
+   "measured by RAPL"
+  ],
+  "system_prompt": {
+   "evaluated": 1,
+   "cached": 19
+  }
+ }
+}

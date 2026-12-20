@@ -1,0 +1,108 @@
+{
+  "investigation_id": "INV-20261220T143712Z-004",
+  "case_id": "case-003697",
+  "query_category": "full_investigation",
+  "status": "incomplete",
+  "answer": "Evidence validation failed; the generated answer is an unverified draft. The flow case-003697 is considered benign based on the model's prediction and observed network behavior. However, it is recommended to monitor for any unusual activity and ensure proper network segmentation to prevent potential threats.",
+  "assessment": {
+    "decision": "benign",
+    "suspected_class": "syn_flood",
+    "severity": "medium",
+    "model_prediction": {
+      "predicted_class": "benign",
+      "score": 1.0,
+      "evidence_ids": [
+        "EV-0006",
+        "EV-0008"
+      ]
+    },
+    "observed_behaviour": [
+      {
+        "claim": "The flow has a normal history of 'ShADadTFfR'",
+        "evidence_ids": [
+          "EV-0004"
+        ]
+      },
+      {
+        "claim": "The flow uses SSL/TCP services",
+        "evidence_ids": [
+          "EV-0004"
+        ]
+      },
+      {
+        "claim": "The flow's duration and packet statistics are within normal ranges",
+        "evidence_ids": [
+          "EV-0004"
+        ]
+      }
+    ],
+    "model_explanation": [
+      {
+        "feature": "history",
+        "value": "ShADadTFfR",
+        "shap": 0.1905,
+        "direction": "towards",
+        "claim": "The 'history' feature contributes positively to the model's prediction of benign behavior",
+        "evidence_ids": [
+          "EV-0008"
+        ]
+      },
+      {
+        "feature": "service",
+        "value": "ssl",
+        "shap": 0.1261,
+        "direction": "towards",
+        "claim": "The 'service' feature contributes positively to the model's prediction of benign behavior",
+        "evidence_ids": [
+          "EV-0008"
+        ]
+      },
+      {
+        "feature": "dst_ip_bytes_per_pkt",
+        "value": 978.1333333333333,
+        "shap": 0.0838,
+        "direction": "towards",
+        "claim": "The 'dst_ip_bytes_per_pkt' feature contributes positively to the model's prediction of benign behavior",
+        "evidence_ids": [
+          "EV-0008"
+        ]
+      }
+    ],
+    "scientific_justification": [
+      {
+        "claim": "The flow's SSL/TCP service is common in normal networks",
+        "evidence_ids": [
+          "EV-0004"
+        ],
+        "source_citations": []
+      },
+      {
+        "claim": "The 'history' feature indicates normal network behavior",
+        "evidence_ids": [
+          "EV-0004"
+        ],
+        "source_citations": []
+      },
+      {
+        "claim": "The 'dst_ip_bytes_per_pkt' value is within normal ranges",
+        "evidence_ids": [
+          "EV-0004"
+        ],
+        "source_citations": []
+      }
+    ],
+    "alternative_explanations": [],
+    "conflicting_evidence": [],
+    "uncertainty": "low",
+    "recommended_response": "Monitor the flow for any unusual activity and ensure proper network segmentation to prevent potential threats."
+  },
+  "findings": [],
+  "limitations": [
+    "The model's prediction is based on the training data, which may not cover all possible scenarios.",
+    "There is limited information on the flow's exact context or environment, which could affect the accuracy of the prediction."
+  ],
+  "missing_evidence": [
+    "The flow's exact context or environment is not provided",
+    "The model's training data may not cover all possible attack patterns"
+  ]
+}

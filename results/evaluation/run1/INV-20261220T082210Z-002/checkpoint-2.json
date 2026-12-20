@@ -1,0 +1,143 @@
+{
+ "checkpoint": 2,
+ "question": "Investigate flow case-000940. Is it benign or an attack? Justify your decision with evidence and recommend a response.",
+ "category": "full_investigation",
+ "case_id": "case-000940",
+ "plan": [
+  "Confirm the observed_behaviour using inspect_traffic (EV-0004) to ensure the feature values are accurate",
+  "Analyze the SHAP features and model prediction using explain_prediction (EV-0008) to understand the prediction logic",
+  "Conclude the assessment based on the evidence and model prediction"
+ ],
+ "notes": [
+  {
+   "finding": "The flow case-000940 has a 'REJ' connection state and dynamic port range, which are unusual for benign traffic.",
+   "evidence_ids": [
+    "EV-0004",
+    "EV-0008"
+   ]
+  },
+  {
+   "finding": "The model predicts 'port_scan' with a high score (0.9931) and the SHAP features indicate a SYN scan, standard IP packet sizes, and server rejection.",
+   "evidence_ids": [
+    "EV-0006",
+    "EV-0008"
+   ]
+  }
+ ],
+ "events": [
+  {
+   "event_id": "EV-0002",
+   "tool": "query_flows",
+   "status": "ok",
+   "args": {
+    "where": "flow_id = 'case-000940'",
+    "limit": 10,
+    "offset": 0
+   },
+   "summary": {
+    "total_matching": 1,
+    "saved": 1,
+    "flow_ids": [
+     "case-000940"
+    ]
+   },
+   "in_scratchpad": true
+  },
+  {
+   "event_id": "EV-0004",
+   "tool": "inspect_traffic",
+   "status": "ok",
+   "args": {
+    "event_id": "EV-0002"
+   },
+   "summary": [
+    {
+     "flow_id": "case-000940",
+     "unusual": [
+      "src_ip_bytes_per_pkt=44 is between the 1st and 5th percentiles of benign training connections",
+      "conn_state=REJ is seen in 0.03% of benign flows",
+      "dst_port_range=dynamic is seen in 0.03% of benign flows",
+      "history=Sr is seen in 0.03% of benign flows"
+     ]
+    }
+   ],
+   "in_scratchpad": true
+  },
+  {
+   "event_id": "EV-0006",
+   "tool": "run_detector",
+   "status": "ok",
+   "args": {
+    "event_id": "EV-0002"
+   },
+   "summary": [
+    {
+     "flow_id": "case-000940",
+     "predicted": "port_scan",
+     "score": 0.9931
+    }
+   ],
+   "in_scratchpad": true
+  },
+  {
+   "event_id": "EV-0008",
+   "tool": "explain_prediction",
+   "status": "ok",
+   "args": {
+    "query_event_id": "EV-0002",
+    "detector_event_id": "EV-0006"
+   },
+   "summary": [
+    {
+     "flow_id": "case-000940",
+     "class": "port_scan",
+     "score": 0.9931,
+     "top_features": [
+      {
+       "feature": "history",
+       "value": "Sr",
+       "shap": 0.1912
+      },
+      {
+       "feature": "src_ip_bytes_per_pkt",
+       "value": 44.0,
+       "shap": 0.1154
+      },
+      {
+       "feature": "conn_state",
+       "value": "REJ",
+       "shap": 0.1101
+      }
+     ]
+    }
+   ],
+   "in_scratchpad": true
+  },
+  {
+   "event_id": "EV-0014",
+   "tool": "retrieve_knowledge",
+   "status": "ok",
+   "args": {
+    "keywords": [
+     "port_scan",
+     "attack_class"
+    ]
+   },
+   "summary": [
+    {
+     "passage_id": "NMAP-02",
+     "title": "Nmap Reference Guide: Port Scanning Techniques"
+    },
+    {
+     "passage_id": "NMAP-01",
+     "title": "Nmap Reference Guide: Port Scanning Techniques"
+    },
+    {
+     "passage_id": "NMAP-05",
+     "title": "Nmap Reference Guide: Port Scanning Basics"
+    }
+   ],
+   "in_scratchpad": true
+  }
+ ]
+}

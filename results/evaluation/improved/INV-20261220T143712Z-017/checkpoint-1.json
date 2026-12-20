@@ -1,0 +1,186 @@
+{
+ "checkpoint": 1,
+ "question": "Investigate flow case-003155. Is it benign or an attack? Justify your decision with evidence and recommend a response.",
+ "category": "full_investigation",
+ "case_id": "case-003155",
+ "plan": [
+  "inspect_traffic",
+  "run_detector",
+  "explain_prediction"
+ ],
+ "notes": [
+  {
+   "finding": "The flow case-003155 was queried using query_flows, which found 1 flow matching the condition. The flow is case-003155.",
+   "evidence_ids": [
+    "EV-0002"
+   ]
+  },
+  {
+   "finding": "The retrieve_knowledge tool was called with keywords related to attack detection, network traffic analysis, and flow classification. The result provided information about MITRE ATT&CK techniques, such",
+   "evidence_ids": [
+    "EV-0010"
+   ]
+  }
+ ],
+ "events": [
+  {
+   "event_id": "EV-0002",
+   "tool": "query_flows",
+   "status": "ok",
+   "args": {
+    "where": "flow_id = 'case-003155'",
+    "limit": 10,
+    "offset": 0
+   },
+   "summary": {
+    "total_matching": 1,
+    "saved": 1,
+    "flow_ids": [
+     "case-003155"
+    ]
+   },
+   "in_scratchpad": true
+  },
+  {
+   "event_id": "EV-0004",
+   "tool": "inspect_traffic",
+   "status": "error",
+   "args": {
+    "event_id": "EV-0031"
+   },
+   "summary": {
+    "error": "no scratchpad entry EV-0031; entries: EV-0002 (query_flows, 1 items)"
+   },
+   "in_scratchpad": false
+  },
+  {
+   "event_id": "EV-0006",
+   "tool": "run_detector",
+   "status": "error",
+   "args": {
+    "event_id": "EV-0005"
+   },
+   "summary": {
+    "error": "no scratchpad entry EV-0005; entries: EV-0002 (query_flows, 1 items)"
+   },
+   "in_scratchpad": false
+  },
+  {
+   "event_id": "EV-0008",
+   "tool": "explain_prediction",
+   "status": "error",
+   "args": {
+    "query_event_id": "EV-0005",
+    "detector_event_id": "EV-0006"
+   },
+   "summary": {
+    "error": "no scratchpad entry EV-0005; entries: EV-0002 (query_flows, 1 items)"
+   },
+   "in_scratchpad": false
+  },
+  {
+   "event_id": "EV-0010",
+   "tool": "retrieve_knowledge",
+   "status": "ok",
+   "args": {
+    "keywords": [
+     "attack detection",
+     "network traffic analysis",
+     "flow classification"
+    ]
+   },
+   "summary": [
+    {
+     "passage_id": "MITRE-T1046-02",
+     "title": "MITRE ATT&CK T1046: Network Service Discovery"
+    },
+    {
+     "passage_id": "MITRE-T1498.001-01",
+     "title": "MITRE ATT&CK T1498.001: Network Denial of Service: Direct Network Flood"
+    },
+    {
+     "passage_id": "MITRE-T1499.001-02",
+     "title": "MITRE ATT&CK T1499.001: Endpoint Denial of Service: OS Exhaustion Flood"
+    }
+   ],
+   "in_scratchpad": true
+  },
+  {
+   "event_id": "EV-0012",
+   "tool": "inspect_traffic",
+   "status": "error",
+   "args": {
+    "event_id": "EV-0007"
+   },
+   "summary": {
+    "error": "no scratchpad entry EV-0007; entries: EV-0002 (query_flows, 1 items); EV-0010 (retrieve_knowledge, 3 items)"
+   },
+   "in_scratchpad": false
+  },
+  {
+   "event_id": "EV-0014",
+   "tool": "run_detector",
+   "status": "error",
+   "args": {
+    "event_id": "EV-0008"
+   },
+   "summary": {
+    "error": "no scratchpad entry EV-0008; entries: EV-0002 (query_flows, 1 items); EV-0010 (retrieve_knowledge, 3 items)"
+   },
+   "in_scratchpad": false
+  },
+  {
+   "event_id": "EV-0016",
+   "tool": "explain_prediction",
+   "status": "error",
+   "args": {
+    "query_event_id": "EV-0009",
+    "detector_event_id": "EV-0010"
+   },
+   "summary": {
+    "error": "no scratchpad entry EV-0009; entries: EV-0002 (query_flows, 1 items); EV-0010 (retrieve_knowledge, 3 items)"
+   },
+   "in_scratchpad": false
+  },
+  {
+   "event_id": "EV-0018",
+   "tool": "retrieve_knowledge",
+   "status": "error",
+   "args": {
+    "keywords": [
+     "attack detection",
+     "network traffic analysis",
+     "flow classification"
+    ]
+   },
+   "summary": {
+    "error": "you already made this call as EV-0010; its result is above, use it"
+   },
+   "in_scratchpad": false
+  },
+  {
+   "event_id": "EV-0020",
+   "tool": "inspect_traffic",
+   "status": "error",
+   "args": {
+    "event_id": "EV-0011"
+   },
+   "summary": {
+    "error": "no scratchpad entry EV-0011; entries: EV-0002 (query_flows, 1 items); EV-0010 (retrieve_knowledge, 3 items)"
+   },
+   "in_scratchpad": false
+  },
+  {
+   "event_id": "EV-0022",
+   "tool": "run_detector",
+   "status": "error",
+   "args": {
+    "event_id": "EV-0012"
+   },
+   "summary": {
+    "error": "no scratchpad entry EV-0012; entries: EV-0002 (query_flows, 1 items); EV-0010 (retrieve_knowledge, 3 items)"
+   },
+   "in_scratchpad": false
+  }
+ ]
+}

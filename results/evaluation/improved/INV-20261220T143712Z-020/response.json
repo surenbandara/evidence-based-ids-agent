@@ -1,0 +1,88 @@
+{
+  "investigation_id": "INV-20261220T143712Z-020",
+  "case_id": "case-005062",
+  "query_category": "full_investigation",
+  "status": "incomplete",
+  "answer": "Evidence validation failed; the generated answer is an unverified draft. The flow case-005062 is classified as benign. The model predicts a high confidence in the benign classification, with the 'history' feature (ShADadFRR) being the most significant factor. The connection state is 'RSTO', indicating a half-open connection where the originator sent a SYN and FIN, but no SYN-ACK from the responder. This aligns with the observed behaviour of a normal HTTPS connection.",
+  "assessment": {
+    "decision": "benign",
+    "suspected_class": "syn_flood",
+    "severity": "low",
+    "model_prediction": {
+      "predicted_class": "benign",
+      "score": 0.9993,
+      "evidence_ids": [
+        "EV-0006",
+        "EV-0008"
+      ]
+    },
+    "observed_behaviour": [
+      {
+        "claim": "The flow has a 'RSTO' connection state",
+        "evidence_ids": [
+          "EV-0004"
+        ]
+      },
+      {
+        "claim": "The history is 'ShADadFRR'",
+        "evidence_ids": [
+          "EV-0004"
+        ]
+      }
+    ],
+    "model_explanation": [
+      {
+        "feature": "history",
+        "value": "ShADadFRR",
+        "shap": 0.1951,
+        "direction": "towards",
+        "claim": "The 'history' feature's value significantly influenced the model's prediction, contributing to the high score for benign classification.",
+        "evidence_ids": [
+          "EV-0008"
+        ]
+      },
+      {
+        "feature": "dst_ip_bytes_per_pkt",
+        "value": 408.0,
+        "shap": 0.1118,
+        "direction": "towards",
+        "claim": "The 'dst_ip_bytes_per_pkt' value also contributed to the model's prediction, but its impact is less than that of 'history'.",
+        "evidence_ids": [
+          "EV-0008"
+        ]
+      }
+    ],
+    "scientific_justification": [
+      {
+        "claim": "Zeek documentation confirms 'RSTO' means the connection was established and the originator aborted",
+        "evidence_ids": [
+          "EV-0008"
+        ],
+        "source_citations": [
+          {
+            "evidence_id": "EV-0010",
+            "passage_id": "ZEEK-03",
+            "document_id": "ZEEK",
+            "document_title": "Zeek documentation: base/protocols/conn/main.zeek (conn.log fields)",
+            "organisation": "The Zeek Project",
+            "source_url": "https://docs.zeek.org/en/master/scripts/base/protocols/conn/main.zeek.html",
+            "section": null,
+            "page": null,
+            "paragraph_id": null
+          }
+        ]
+      }
+    ],
+    "alternative_explanations": [],
+    "conflicting_evidence": [],
+    "uncertainty": "none",
+    "recommended_response": "Monitor the flow for any further activity. Ensure that the flow is part of a normal service, such as a secure HTTPS connection. If there are any suspicious activities, further investigation is needed."
+  },
+  "findings": [],
+  "limitations": [
+    "The model's prediction is based on the provided data and may not account for all potential factors"
+  ],
+  "missing_evidence": [
+    "Any additional context about the service or application using the flow"
+  ]
+}

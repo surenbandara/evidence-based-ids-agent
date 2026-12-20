@@ -1,0 +1,96 @@
+{
+  "investigation_id": "INV-20261220T143712Z-010",
+  "case_id": "case-008353",
+  "query_category": "full_investigation",
+  "status": "incomplete",
+  "answer": "Evidence validation failed; the generated answer is an unverified draft. The flow case-008353 is classified as an attack, specifically a brute force attack on the FTP service. The 'history' pattern 'ShAdtDTafFr' is the strongest indicator of an attack, with a high confidence score of 0.8492. The model predicts this as an 'ftp_bruteforce' attack, and the evidence supports this classification. The recommended response is to monitor the network for similar patterns and strengthen authentication mechanisms to prevent such attacks.",
+  "assessment": {
+    "decision": "attack",
+    "suspected_class": "ftp_bruteforce",
+    "severity": "high",
+    "model_prediction": {
+      "predicted_class": "ftp_bruteforce",
+      "score": 0.8492,
+      "evidence_ids": [
+        "EV-0006",
+        "EV-0008"
+      ]
+    },
+    "observed_behaviour": [
+      {
+        "claim": "The flow has a 'history' of 'ShAdtDTafFr', which is a pattern indicating an attack",
+        "evidence_ids": [
+          "EV-0004"
+        ]
+      },
+      {
+        "claim": "The flow uses 'ftp' as the service",
+        "evidence_ids": [
+          "EV-0004"
+        ]
+      },
+      {
+        "claim": "The flow has a 'dst_port_range' of 'well_known'",
+        "evidence_ids": [
+          "EV-0004"
+        ]
+      }
+    ],
+    "model_explanation": [
+      {
+        "feature": "history",
+        "value": "ShAdtDTafFr",
+        "shap": 0.2775,
+        "direction": "towards",
+        "claim": "The 'history' feature is the strongest positive feature, indicating that the flow's history is a key indicator of an attack",
+        "evidence_ids": [
+          "EV-0008"
+        ]
+      },
+      {
+        "feature": "service",
+        "value": "ftp",
+        "shap": 0.1196,
+        "direction": "towards",
+        "claim": "The 'service' feature is a significant contributor to the model's prediction",
+        "evidence_ids": [
+          "EV-0008"
+        ]
+      }
+    ],
+    "scientific_justification": [
+      {
+        "claim": "The model predicts 'ftp_bruteforce' with a high score of 0.8492",
+        "evidence_ids": [
+          "EV-0006"
+        ],
+        "source_citations": []
+      },
+      {
+        "claim": "The 'history' feature has a SHAP value of 0.2775, indicating a strong positive influence on the prediction",
+        "evidence_ids": [
+          "EV-0008"
+        ],
+        "source_citations": []
+      },
+      {
+        "claim": "The 'service' feature being 'ftp' is a known target for brute force attacks",
+        "evidence_ids": [
+          "EV-0010"
+        ],
+        "source_citations": []
+      }
+    ],
+    "alternative_explanations": [],
+    "conflicting_evidence": [],
+    "uncertainty": "none",
+    "recommended_response": "Monitor the network for similar patterns and implement stronger authentication mechanisms to prevent brute force attacks."
+  },
+  "findings": [],
+  "limitations": [
+    "The model's prediction is based on the provided data and may not account for all possible attack vectors"
+  ],
+  "missing_evidence": [
+    "The data on the 'src_ip_bytes_per_pkt' and 'dst_ip_bytes_per_pkt' values is not provided in the flow details"
+  ]
+}

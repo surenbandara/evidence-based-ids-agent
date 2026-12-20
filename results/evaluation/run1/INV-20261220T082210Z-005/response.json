@@ -1,0 +1,29 @@
+{
+  "investigation_id": "INV-20261220T082210Z-005",
+  "case_id": "case-007355",
+  "query_category": "full_investigation",
+  "status": "incomplete",
+  "answer": "Insufficient verified evidence to answer the investigation.",
+  "assessment": {
+    "decision": "insufficient_evidence",
+    "suspected_class": null,
+    "severity": "none",
+    "model_prediction": null,
+    "observed_behaviour": [],
+    "model_explanation": [],
+    "scientific_justification": [],
+    "alternative_explanations": [],
+    "conflicting_evidence": [],
+    "uncertainty": "Not established",
+    "recommended_response": "Collect the missing evidence before concluding."
+  },
+  "findings": [],
+  "limitations": [
+    "The model could not produce a validated answer within the remaining budget.",
+    "Stopped: Unknown action None; use query_flows, inspect_traffic, run_detector, explain_prediction, retrieve_knowledge, read_scratchpad, tool_guide, answer."
+  ],
+  "missing_evidence": [
+    "Missing required evidence: retrieve_knowledge",
+    "A validated final answer is unavailable."
+  ]
+}

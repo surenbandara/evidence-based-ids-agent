@@ -1,0 +1,120 @@
+{
+ "checkpoint": 1,
+ "question": "Investigate flow case-003697. Is it benign or an attack? Justify your decision with evidence and recommend a response.",
+ "category": "full_investigation",
+ "case_id": "case-003697",
+ "plan": [
+  "Gather more evidence to confirm the flow's benign classification",
+  "Analyze the SHAP values to understand the model's confidence",
+  "Finalize the assessment and recommendation"
+ ],
+ "notes": [
+  {
+   "finding": "The flow case-003697 has been retrieved from the flows table.",
+   "evidence_ids": [
+    "EV-0002"
+   ]
+  },
+  {
+   "finding": "The model's prediction for the flow case-003697 is benign with a score of 1.0.",
+   "evidence_ids": [
+    "EV-0006"
+   ]
+  },
+  {
+   "finding": "The SHAP analysis shows that the 'history' feature has the highest impact with a value of 0.1905, followed by 'service' and 'dst_ip_bytes_per_pkt'. The 'dst_ip_bytes_per_pkt' has the strongest opposit",
+   "evidence_ids": [
+    "EV-0008"
+   ]
+  }
+ ],
+ "events": [
+  {
+   "event_id": "EV-0002",
+   "tool": "query_flows",
+   "status": "ok",
+   "args": {
+    "where": "flow_id = 'case-003697'",
+    "limit": 10,
+    "offset": 0
+   },
+   "summary": {
+    "total_matching": 1,
+    "saved": 1,
+    "flow_ids": [
+     "case-003697"
+    ]
+   },
+   "in_scratchpad": true
+  },
+  {
+   "event_id": "EV-0004",
+   "tool": "inspect_traffic",
+   "status": "ok",
+   "args": {
+    "event_id": "EV-0002"
+   },
+   "summary": [
+    {
+     "flow_id": "case-003697",
+     "unusual": [
+      "dst_bytes=28132 is between the 95th and 99th percentiles of benign training connections",
+      "dst_ip_bytes_per_pkt=978.133 is between the 95th and 99th percentiles of benign training connections",
+      "history=ShADadTFfR is seen in 0.08% of benign flows"
+     ]
+    }
+   ],
+   "in_scratchpad": true
+  },
+  {
+   "event_id": "EV-0006",
+   "tool": "run_detector",
+   "status": "ok",
+   "args": {
+    "event_id": "EV-0002"
+   },
+   "summary": [
+    {
+     "flow_id": "case-003697",
+     "predicted": "benign",
+     "score": 1.0
+    }
+   ],
+   "in_scratchpad": true
+  },
+  {
+   "event_id": "EV-0008",
+   "tool": "explain_prediction",
+   "status": "ok",
+   "args": {
+    "query_event_id": "EV-0002",
+    "detector_event_id": "EV-0006"
+   },
+   "summary": [
+    {
+     "flow_id": "case-003697",
+     "class": "benign",
+     "score": 1.0,
+     "top_features": [
+      {
+       "feature": "history",
+       "value": "ShADadTFfR",
+       "shap": 0.1905
+      },
+      {
+       "feature": "service",
+       "value": "ssl",
+       "shap": 0.1261
+      },
+      {
+       "feature": "dst_ip_bytes_per_pkt",
+       "value": 978.1333333333333,
+       "shap": 0.0838
+      }
+     ]
+    }
+   ],
+   "in_scratchpad": true
+  }
+ ]
+}

@@ -1,0 +1,76 @@
+{
+  "investigation_id": "INV-20261220T143712Z-016",
+  "case_id": "case-003021",
+  "query_category": "full_investigation",
+  "status": "incomplete",
+  "answer": "Evidence validation failed; the generated answer is an unverified draft. The flow case-003021 is classified as an attack, specifically a port scan. The model predicts a 0.0285 score for port scanning, with the 'well_known' dst_port_range and 'R' in history indicating unusual behavior. The connection state of 'OTH' suggests midstream traffic, which is a strong indicator of an attack. The recommended response is to block the flow and investigate further for potential port scanning activities.",
+  "assessment": {
+    "decision": "attack",
+    "suspected_class": "port_scan",
+    "severity": "high",
+    "model_prediction": {
+      "predicted_class": "port_scan",
+      "score": 0.0285,
+      "evidence_ids": [
+        "EV-0006"
+      ]
+    },
+    "observed_behaviour": [
+      {
+        "claim": "The flow has a connection state of 'OTH' (no SYN seen, just midstream traffic), which is unusual for benign traffic.",
+        "evidence_ids": [
+          "EV-0004"
+        ]
+      }
+    ],
+    "model_explanation": [
+      {
+        "feature": "dst_port_range",
+        "value": "well_known",
+        "shap": 0.7224,
+        "direction": "towards",
+        "claim": "The 'well_known' dst_port_range indicates a standard service, which is not typical for benign traffic.",
+        "evidence_ids": [
+          "EV-0004"
+        ]
+      },
+      {
+        "feature": "history",
+        "value": "R",
+        "shap": 0.0015,
+        "direction": "towards",
+        "claim": "The 'R' in history indicates a client RST, which is not typical for benign traffic.",
+        "evidence_ids": [
+          "EV-0004"
+        ]
+      }
+    ],
+    "scientific_justification": [
+      {
+        "claim": "The 'well_known' dst_port_range is a strong indicator of a standard service, which is not typical for benign traffic.",
+        "evidence_ids": [
+          "EV-0004"
+        ],
+        "source_citations": []
+      },
+      {
+        "claim": "The 'R' in history indicates a client RST, which is not typical for benign traffic.",
+        "evidence_ids": [
+          "EV-0004"
+        ],
+        "source_citations": []
+      }
+    ],
+    "alternative_explanations": [],
+    "conflicting_evidence": [],
+    "uncertainty": "low",
+    "recommended_response": "Block the flow and investigate further for potential port scanning activities."
+  },
+  "findings": [],
+  "limitations": [
+    "The model's prediction is based on the provided data and may not account for all factors"
+  ],
+  "missing_evidence": [
+    "The exact source and destination IP addresses are not provided in the flow details"
+  ]
+}

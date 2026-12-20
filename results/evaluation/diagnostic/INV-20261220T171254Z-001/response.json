@@ -1,0 +1,68 @@
+{
+  "investigation_id": "INV-20261220T171254Z-001",
+  "case_id": "case-001019",
+  "query_category": "full_investigation",
+  "status": "incomplete",
+  "answer": "Evidence validation failed; the generated answer is an unverified draft. The flow case-001019 is classified as an attack, specifically a port scan, based on the model's prediction and the observed traffic characteristics. The connection state being REJ and the history of a client SYN packet are significant indicators. However, without additional evidence from security sources, the classification is based on the model's learned patterns. A recommended response is to investigate further for potential port scanning activity and implement network security measures to mitigate such attacks.",
+  "assessment": {
+    "decision": "attack",
+    "suspected_class": "port_scan",
+    "severity": "high",
+    "model_prediction": {
+      "predicted_class": "port_scan",
+      "score": 0.9879,
+      "evidence_ids": [
+        "EV-0006",
+        "EV-0008"
+      ]
+    },
+    "observed_behaviour": [
+      {
+        "claim": "The flow has a connection state of REJ (rejected)",
+        "evidence_ids": [
+          "EV-0004"
+        ]
+      },
+      {
+        "claim": "The flow's history is 'Sr' (client SYN)",
+        "evidence_ids": [
+          "EV-0004"
+        ]
+      }
+    ],
+    "model_explanation": [
+      {
+        "feature": "history",
+        "value": "Sr",
+        "shap": 0.1947,
+        "direction": "towards",
+        "claim": "The model's prediction was influenced by the client's SYN packet",
+        "evidence_ids": [
+          "EV-0008"
+        ]
+      },
+      {
+        "feature": "conn_state",
+        "value": "REJ",
+        "shap": 0.105,
+        "direction": "towards",
+        "claim": "The model's prediction was influenced by the connection being rejected",
+        "evidence_ids": [
+          "EV-0008"
+        ]
+      }
+    ],
+    "scientific_justification": [],
+    "alternative_explanations": [],
+    "conflicting_evidence": [],
+    "uncertainty": "medium",
+    "recommended_response": "Investigate the flow further for potential port scanning activity, and consider implementing network security measures to mitigate such attacks. Monitor the network for similar patterns and ensure the"
+  },
+  "findings": [],
+  "limitations": [
+    "No relevant security knowledge was found to support the model's classification"
+  ],
+  "missing_evidence": [
+    "More information about the security principles used by the model to classify port scans"
+  ]
+}

@@ -1,0 +1,112 @@
+{
+ "checkpoint": 1,
+ "question": "Investigate flow case-008353. Is it benign or an attack? Justify your decision with evidence and recommend a response.",
+ "category": "full_investigation",
+ "case_id": "case-008353",
+ "plan": [
+  "Use insufficient_evidence to conclude the investigation"
+ ],
+ "notes": [
+  {
+   "finding": "The flow case-008353 is classified as an attack, specifically FTP brute force, based on the model's prediction with a score of 0.8492 and the SHAP analysis showing the 'history' feature has the most\u663e\u8457",
+   "evidence_ids": [
+    "EV-0006",
+    "EV-0008"
+   ]
+  },
+  {
+   "finding": "The flow has an unusual history of 'ShAdtDTafFr' and uses the FTP service",
+   "evidence_ids": [
+    "EV-0004"
+   ]
+  }
+ ],
+ "events": [
+  {
+   "event_id": "EV-0002",
+   "tool": "query_flows",
+   "status": "ok",
+   "args": {
+    "where": "flow_id = 'case-008353'",
+    "limit": 10,
+    "offset": 0
+   },
+   "summary": {
+    "total_matching": 1,
+    "saved": 1,
+    "flow_ids": [
+     "case-008353"
+    ]
+   },
+   "in_scratchpad": true
+  },
+  {
+   "event_id": "EV-0004",
+   "tool": "inspect_traffic",
+   "status": "ok",
+   "args": {
+    "event_id": "EV-0002"
+   },
+   "summary": [
+    {
+     "flow_id": "case-008353",
+     "unusual": [
+      "service=ftp is seen in 0.00% of benign flows",
+      "history=ShAdtDTafFr is seen in 0.00% of benign flows"
+     ]
+    }
+   ],
+   "in_scratchpad": true
+  },
+  {
+   "event_id": "EV-0006",
+   "tool": "run_detector",
+   "status": "ok",
+   "args": {
+    "event_id": "EV-0002"
+   },
+   "summary": [
+    {
+     "flow_id": "case-008353",
+     "predicted": "ftp_bruteforce",
+     "score": 0.8492
+    }
+   ],
+   "in_scratchpad": true
+  },
+  {
+   "event_id": "EV-0008",
+   "tool": "explain_prediction",
+   "status": "ok",
+   "args": {
+    "query_event_id": "EV-0002",
+    "detector_event_id": "EV-0006"
+   },
+   "summary": [
+    {
+     "flow_id": "case-008353",
+     "class": "ftp_bruteforce",
+     "score": 0.8492,
+     "top_features": [
+      {
+       "feature": "history",
+       "value": "ShAdtDTafFr",
+       "shap": 0.2775
+      },
+      {
+       "feature": "service",
+       "value": "ftp",
+       "shap": 0.1196
+      },
+      {
+       "feature": "src_bytes",
+       "value": 87.0,
+       "shap": 0.046
+      }
+     ]
+    }
+   ],
+   "in_scratchpad": true
+  }
+ ]
+}

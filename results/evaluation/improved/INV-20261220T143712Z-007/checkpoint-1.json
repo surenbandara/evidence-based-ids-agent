@@ -1,0 +1,139 @@
+{
+ "checkpoint": 1,
+ "question": "Investigate flow case-011831. Is it benign or an attack? Justify your decision with evidence and recommend a response.",
+ "category": "full_investigation",
+ "case_id": "case-011831",
+ "plan": [
+  "read_scratchpad",
+  "retrieve_knowledge"
+ ],
+ "notes": [
+  {
+   "finding": "The flow case-011831 was identified as 'ftp_bruteforce' with a high score of 0.9993 from the detector, indicating a high probability of it being an attack.",
+   "evidence_ids": [
+    "EV-0006"
+   ]
+  },
+  {
+   "finding": "The explain_prediction result shows that the 'history' feature (ShAdDaFf) has a SHAP value of 0.2978, which is the strongest positive feature contributing to the prediction of 'ftp_bruteforce' class.",
+   "evidence_ids": [
+    "EV-0008"
+   ]
+  }
+ ],
+ "events": [
+  {
+   "event_id": "EV-0002",
+   "tool": "query_flows",
+   "status": "ok",
+   "args": {
+    "where": "flow_id='case-011831'",
+    "limit": 10,
+    "offset": 0
+   },
+   "summary": {
+    "total_matching": 1,
+    "saved": 1,
+    "flow_ids": [
+     "case-011831"
+    ]
+   },
+   "in_scratchpad": true
+  },
+  {
+   "event_id": "EV-0004",
+   "tool": "inspect_traffic",
+   "status": "ok",
+   "args": {
+    "event_id": "EV-0002"
+   },
+   "summary": [
+    {
+     "flow_id": "case-011831",
+     "unusual": [
+      "service=ftp is seen in 0.00% of benign flows",
+      "history=ShAdDaFf is seen in 0.00% of benign flows"
+     ]
+    }
+   ],
+   "in_scratchpad": true
+  },
+  {
+   "event_id": "EV-0006",
+   "tool": "run_detector",
+   "status": "ok",
+   "args": {
+    "event_id": "EV-0002"
+   },
+   "summary": [
+    {
+     "flow_id": "case-011831",
+     "predicted": "ftp_bruteforce",
+     "score": 0.9993
+    }
+   ],
+   "in_scratchpad": true
+  },
+  {
+   "event_id": "EV-0008",
+   "tool": "explain_prediction",
+   "status": "ok",
+   "args": {
+    "query_event_id": "EV-0002",
+    "detector_event_id": "EV-0006"
+   },
+   "summary": [
+    {
+     "flow_id": "case-011831",
+     "class": "ftp_bruteforce",
+     "score": 0.9993,
+     "top_features": [
+      {
+       "feature": "history",
+       "value": "ShAdDaFf",
+       "shap": 0.2978
+      },
+      {
+       "feature": "service",
+       "value": "ftp",
+       "shap": 0.1278
+      },
+      {
+       "feature": "src_bytes",
+       "value": 24.0,
+       "shap": 0.0637
+      }
+     ]
+    }
+   ],
+   "in_scratchpad": true
+  },
+  {
+   "event_id": "EV-0010",
+   "tool": "retrieve_knowledge",
+   "status": "ok",
+   "args": {
+    "keywords": [
+     "ftp_bruteforce",
+     "history",
+     "SHAP"
+    ]
+   },
+   "summary": [
+    {
+     "passage_id": "RFC959-02",
+     "title": "RFC 959: File Transfer Protocol (FTP)"
+    },
+    {
+     "passage_id": "ZEEK-03",
+     "title": "Zeek documentation: base/protocols/conn/main.zeek (conn.log fields)"
+    },
+    {
+     "passage_id": "RFC959-04",
+     "title": "RFC 959: File Transfer Protocol (FTP)"
+    }
+   ],
+   "in_scratchpad": true
+  }
+ ]
+}

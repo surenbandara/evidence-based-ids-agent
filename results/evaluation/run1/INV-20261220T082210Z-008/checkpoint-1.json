@@ -1,0 +1,139 @@
+{
+ "checkpoint": 1,
+ "question": "Investigate flow case-008144. Is it benign or an attack? Justify your decision with evidence and recommend a response.",
+ "category": "full_investigation",
+ "case_id": "case-008144",
+ "plan": [
+  "Answer the question based on the available evidence"
+ ],
+ "notes": [
+  {
+   "finding": "The flow case-008144 was found in the table.",
+   "evidence_ids": [
+    "EV-0002"
+   ]
+  },
+  {
+   "finding": "The flow's traffic details were inspected.",
+   "evidence_ids": [
+    "EV-0004"
+   ]
+  },
+  {
+   "finding": "The detector's prediction for the flow is benign with a score of 1.0.",
+   "evidence_ids": [
+    "EV-0006"
+   ]
+  },
+  {
+   "finding": "The SHAP analysis shows the 'history' feature has a positive impact, and other features have moderate impacts.",
+   "evidence_ids": [
+    "EV-0008"
+   ]
+  }
+ ],
+ "events": [
+  {
+   "event_id": "EV-0002",
+   "tool": "query_flows",
+   "status": "ok",
+   "args": {
+    "where": "flow_id='case-008144'",
+    "limit": 10,
+    "offset": 0
+   },
+   "summary": {
+    "total_matching": 1,
+    "saved": 1,
+    "flow_ids": [
+     "case-008144"
+    ]
+   },
+   "in_scratchpad": true
+  },
+  {
+   "event_id": "EV-0004",
+   "tool": "inspect_traffic",
+   "status": "ok",
+   "args": {
+    "event_id": "EV-0002"
+   },
+   "summary": [
+    {
+     "flow_id": "case-008144",
+     "unusual": [
+      "history=ShADadT is seen in 0.21% of benign flows"
+     ]
+    }
+   ],
+   "in_scratchpad": true
+  },
+  {
+   "event_id": "EV-0006",
+   "tool": "run_detector",
+   "status": "ok",
+   "args": {
+    "event_id": "EV-0002"
+   },
+   "summary": [
+    {
+     "flow_id": "case-008144",
+     "predicted": "benign",
+     "score": 1.0
+    }
+   ],
+   "in_scratchpad": true
+  },
+  {
+   "event_id": "EV-0008",
+   "tool": "explain_prediction",
+   "status": "ok",
+   "args": {
+    "query_event_id": "EV-0002",
+    "detector_event_id": "EV-0006"
+   },
+   "summary": [
+    {
+     "flow_id": "case-008144",
+     "class": "benign",
+     "score": 1.0,
+     "top_features": [
+      {
+       "feature": "history",
+       "value": "ShADadT",
+       "shap": 0.1881
+      },
+      {
+       "feature": "service",
+       "value": "ssl",
+       "shap": 0.1162
+      },
+      {
+       "feature": "dst_ip_bytes_per_pkt",
+       "value": 434.6666666666667,
+       "shap": 0.0896
+      }
+     ]
+    }
+   ],
+   "in_scratchpad": true
+  },
+  {
+   "event_id": "EV-0011",
+   "tool": "read_scratchpad",
+   "status": "ok",
+   "args": {
+    "event_id": "EV-0002",
+    "offset": 0,
+    "limit": 3,
+    "fields": null,
+    "flow_id": null
+   },
+   "summary": {
+    "source_event_id": "EV-0002",
+    "rows": 1
+   },
+   "in_scratchpad": false
+  }
+ ]
+}

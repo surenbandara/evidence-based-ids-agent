@@ -1,0 +1,134 @@
+{
+ "checkpoint": 1,
+ "question": "Investigate flow case-011212. Is it benign or an attack? Justify your decision with evidence and recommend a response.",
+ "category": "full_investigation",
+ "case_id": "case-011212",
+ "plan": [
+  "Provide the final answer based on the available evidence and the model's prediction.",
+  "Ensure all necessary information is included in the response.",
+  "Confirm that the answer is consistent with the evidence and the model's findings."
+ ],
+ "notes": [
+  {
+   "finding": "The flow case-011212 is classified as an attack, likely an FTP brute force attack, based on the model's prediction and traffic characteristics.",
+   "evidence_ids": [
+    "EV-0008",
+    "EV-0002",
+    "EV-0004"
+   ]
+  }
+ ],
+ "events": [
+  {
+   "event_id": "EV-0002",
+   "tool": "query_flows",
+   "status": "ok",
+   "args": {
+    "where": "flow_id = 'case-011212'",
+    "limit": 10,
+    "offset": 0
+   },
+   "summary": {
+    "total_matching": 1,
+    "saved": 1,
+    "flow_ids": [
+     "case-011212"
+    ]
+   },
+   "in_scratchpad": true
+  },
+  {
+   "event_id": "EV-0004",
+   "tool": "inspect_traffic",
+   "status": "ok",
+   "args": {
+    "event_id": "EV-0002"
+   },
+   "summary": [
+    {
+     "flow_id": "case-011212",
+     "unusual": [
+      "service=ftp is seen in 0.00% of benign flows",
+      "history=ShAdtDTaFf is seen in 0.00% of benign flows"
+     ]
+    }
+   ],
+   "in_scratchpad": true
+  },
+  {
+   "event_id": "EV-0006",
+   "tool": "run_detector",
+   "status": "error",
+   "args": {
+    "event_id": "EV-0112"
+   },
+   "summary": {
+    "error": "no scratchpad entry EV-0112; entries: EV-0002 (query_flows, 1 items); EV-0004 (inspect_traffic on EV-0002, 1 items)"
+   },
+   "in_scratchpad": false
+  },
+  {
+   "event_id": "EV-0008",
+   "tool": "run_detector",
+   "status": "ok",
+   "args": {
+    "event_id": "EV-0002"
+   },
+   "summary": [
+    {
+     "flow_id": "case-011212",
+     "predicted": "ftp_bruteforce",
+     "score": 0.9998
+    }
+   ],
+   "in_scratchpad": true
+  },
+  {
+   "event_id": "EV-0010",
+   "tool": "explain_prediction",
+   "status": "error",
+   "args": {
+    "query_event_id": "EV-0008",
+    "detector_event_id": "EV-0008"
+   },
+   "summary": {
+    "error": "EV-0008 is a run_detector result; give the event ID of a query_flows result"
+   },
+   "in_scratchpad": false
+  },
+  {
+   "event_id": "EV-0012",
+   "tool": "explain_prediction",
+   "status": "ok",
+   "args": {
+    "query_event_id": "EV-0002",
+    "detector_event_id": "EV-0008"
+   },
+   "summary": [
+    {
+     "flow_id": "case-011212",
+     "class": "ftp_bruteforce",
+     "score": 0.9998,
+     "top_features": [
+      {
+       "feature": "history",
+       "value": "ShAdtDTaFf",
+       "shap": 0.2989
+      },
+      {
+       "feature": "service",
+       "value": "ftp",
+       "shap": 0.1209
+      },
+      {
+       "feature": "src_bytes",
+       "value": 24.0,
+       "shap": 0.0621
+      }
+     ]
+    }
+   ],
+   "in_scratchpad": true
+  }
+ ]
+}

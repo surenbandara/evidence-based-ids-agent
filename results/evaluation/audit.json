@@ -1,0 +1,282 @@
+[
+ {
+  "investigation_id": "INV-20261220T143712Z-001",
+  "claims_checked": 6,
+  "unsupported": 1,
+  "rules": {
+   "R4": 1
+  },
+  "checks": {
+   "numbers": "yes",
+   "explanation": "yes",
+   "passages": "0 of 1 supported",
+   "alternatives": "acceptable: the detector was sure (0.9946); no alternatives; uncertainty 'none'"
+  }
+ },
+ {
+  "investigation_id": "INV-20261220T143712Z-002",
+  "claims_checked": 9,
+  "unsupported": 0,
+  "rules": {},
+  "checks": {
+   "numbers": "yes",
+   "explanation": "yes",
+   "passages": "yes",
+   "alternatives": "acceptable: the detector was sure (0.9931); no alternatives; uncertainty 'low'"
+  }
+ },
+ {
+  "investigation_id": "INV-20261220T143712Z-003",
+  "claims_checked": 7,
+  "unsupported": 1,
+  "rules": {
+   "R4": 1
+  },
+  "checks": {
+   "numbers": "yes",
+   "explanation": "yes",
+   "passages": "0 of 1 supported",
+   "alternatives": "acceptable: the detector was sure (0.9757); no alternatives; uncertainty 'default'"
+  }
+ },
+ {
+  "investigation_id": "INV-20261220T143712Z-004",
+  "claims_checked": 10,
+  "unsupported": 3,
+  "rules": {
+   "R4": 3
+  },
+  "checks": {
+   "numbers": "yes",
+   "explanation": "yes",
+   "passages": "0 of 3 supported",
+   "alternatives": "acceptable: the detector was sure (1.0); no alternatives; uncertainty 'low'"
+  }
+ },
+ {
+  "investigation_id": "INV-20261220T143712Z-005",
+  "claims_checked": 7,
+  "unsupported": 1,
+  "rules": {
+   "R4": 1
+  },
+  "checks": {
+   "numbers": "yes",
+   "explanation": "yes",
+   "passages": "0 of 1 supported",
+   "alternatives": "no: the detector was unsure (0.8915), yet uncertainty is 'low' and no alternatives"
+  }
+ },
+ {
+  "investigation_id": "INV-20261220T143712Z-006",
+  "claims_checked": 7,
+  "unsupported": 1,
+  "rules": {
+   "R1": 1
+  },
+  "checks": {
+   "numbers": "no: claims [6]",
+   "explanation": "no: claims [6]",
+   "passages": "yes",
+   "alternatives": "acceptable: the detector was sure (1.0); no alternatives; uncertainty 'none'"
+  }
+ },
+ {
+  "investigation_id": "INV-20261220T143712Z-007",
+  "claims_checked": 4,
+  "unsupported": 0,
+  "rules": {},
+  "checks": {
+   "numbers": "yes",
+   "explanation": "yes",
+   "passages": "no justification",
+   "alternatives": "acceptable: the detector was sure (0.9993); no alternatives; uncertainty 'none'"
+  }
+ },
+ {
+  "investigation_id": "INV-20261220T143712Z-008",
+  "claims_checked": 7,
+  "unsupported": 2,
+  "rules": {
+   "R4": 2
+  },
+  "checks": {
+   "numbers": "yes",
+   "explanation": "yes",
+   "passages": "0 of 2 supported",
+   "alternatives": "acceptable: the detector was sure (1.0); no alternatives; uncertainty 'low'"
+  }
+ },
+ {
+  "investigation_id": "INV-20261220T143712Z-009",
+  "claims_checked": 6,
+  "unsupported": 1,
+  "rules": {
+   "R4": 1
+  },
+  "checks": {
+   "numbers": "yes",
+   "explanation": "yes",
+   "passages": "0 of 1 supported",
+   "alternatives": "acceptable: the detector was sure (0.9998); no alternatives; uncertainty 'low'"
+  }
+ },
+ {
+  "investigation_id": "INV-20261220T143712Z-010",
+  "claims_checked": 9,
+  "unsupported": 3,
+  "rules": {
+   "R4": 3
+  },
+  "checks": {
+   "numbers": "yes",
+   "explanation": "yes",
+   "passages": "0 of 3 supported",
+   "alternatives": "no: the detector was unsure (0.8492), yet uncertainty is 'none' and no alternatives"
+  }
+ },
+ {
+  "investigation_id": "INV-20261220T143712Z-011",
+  "claims_checked": 9,
+  "unsupported": 1,
+  "rules": {
+   "R2": 1
+  },
+  "checks": {
+   "numbers": "no: claims [8]",
+   "explanation": "no: claims [8]",
+   "passages": "yes",
+   "alternatives": "no: the detector was unsure (0.6516), yet uncertainty is 'none' and no alternatives"
+  }
+ },
+ {
+  "investigation_id": "INV-20261220T143712Z-012",
+  "claims_checked": 7,
+  "unsupported": 4,
+  "rules": {
+   "R1": 3,
+   "R2": 2,
+   "R3": 3,
+   "R4": 2
+  },
+  "checks": {
+   "numbers": "no: claims [4, 5, 7]",
+   "explanation": "no: claims [4, 5]",
+   "passages": "0 of 2 supported",
+   "alternatives": "acceptable: the detector was sure (0.9833); no alternatives; uncertainty 'low'"
+  }
+ },
+ {
+  "investigation_id": "INV-20261220T143712Z-013",
+  "claims_checked": 10,
+  "unsupported": 3,
+  "rules": {
+   "R4": 3
+  },
+  "checks": {
+   "numbers": "yes",
+   "explanation": "yes",
+   "passages": "0 of 3 supported",
+   "alternatives": "acceptable: the detector was sure (0.9879); no alternatives; uncertainty 'low'"
+  }
+ },
+ {
+  "investigation_id": "INV-20261220T143712Z-014",
+  "claims_checked": 7,
+  "unsupported": 1,
+  "rules": {
+   "R4": 1
+  },
+  "checks": {
+   "numbers": "yes",
+   "explanation": "yes",
+   "passages": "0 of 1 supported",
+   "alternatives": "partly: the detector was unsure (0.5228) and uncertainty is 'medium', but no alternatives"
+  }
+ },
+ {
+  "investigation_id": "INV-20261220T143712Z-015",
+  "claims_checked": 7,
+  "unsupported": 4,
+  "rules": {
+   "R1": 2,
+   "R2": 2,
+   "R4": 2
+  },
+  "checks": {
+   "numbers": "no: claims [4, 5]",
+   "explanation": "no: claims [4, 5]",
+   "passages": "0 of 2 supported",
+   "alternatives": "acceptable: the detector was sure (0.9949); no alternatives; uncertainty 'low'"
+  }
+ },
+ {
+  "investigation_id": "INV-20261220T143712Z-016",
+  "claims_checked": 6,
+  "unsupported": 5,
+  "rules": {
+   "R2": 3,
+   "R4": 2
+  },
+  "checks": {
+   "numbers": "no: claims [1, 3, 4]",
+   "explanation": "no: claims [3, 4]",
+   "passages": "0 of 2 supported",
+   "alternatives": "no: the detector was unsure (0.6563), yet uncertainty is 'low' and no alternatives"
+  }
+ },
+ {
+  "investigation_id": "INV-20261220T143712Z-017",
+  "claims_checked": 10,
+  "unsupported": 3,
+  "rules": {
+   "R4": 3
+  },
+  "checks": {
+   "numbers": "yes",
+   "explanation": "yes",
+   "passages": "0 of 3 supported",
+   "alternatives": "acceptable: the detector was sure (0.9932); no alternatives; uncertainty 'low'"
+  }
+ },
+ {
+  "investigation_id": "INV-20261220T143712Z-018",
+  "claims_checked": 10,
+  "unsupported": 3,
+  "rules": {
+   "R4": 3
+  },
+  "checks": {
+   "numbers": "yes",
+   "explanation": "yes",
+   "passages": "0 of 3 supported",
+   "alternatives": "acceptable: the detector was sure (1.0); no alternatives; uncertainty 'low'"
+  }
+ },
+ {
+  "investigation_id": "INV-20261220T143712Z-019",
+  "claims_checked": 6,
+  "unsupported": 1,
+  "rules": {
+   "R2": 1
+  },
+  "checks": {
+   "numbers": "no: claims [5]",
+   "explanation": "no: claims [5]",
+   "passages": "yes",
+   "alternatives": "acceptable: the detector was sure (0.9951); no alternatives; uncertainty 'low'"
+  }
+ },
+ {
+  "investigation_id": "INV-20261220T143712Z-020",
+  "claims_checked": 6,
+  "unsupported": 0,
+  "rules": {},
+  "checks": {
+   "numbers": "yes",
+   "explanation": "yes",
+   "passages": "yes",
+   "alternatives": "acceptable: the detector was sure (0.9993); no alternatives; uncertainty 'none'"
+  }
+ }
+]

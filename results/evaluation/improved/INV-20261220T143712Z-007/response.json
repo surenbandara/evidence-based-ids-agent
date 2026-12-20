@@ -1,0 +1,60 @@
+{
+  "investigation_id": "INV-20261220T143712Z-007",
+  "case_id": "case-011831",
+  "query_category": "full_investigation",
+  "status": "incomplete",
+  "answer": "Evidence validation failed; the generated answer is an unverified draft. This flow case-011831 is classified as an attack, specifically 'ftp_bruteforce', with a high probability of being malicious. The SHAP analysis shows that the 'history' feature, indicating a sequence of packets with specific directions, is the strongest positive contributor to the prediction. The flow should be blocked to prevent further malicious activity.",
+  "assessment": {
+    "decision": "attack",
+    "suspected_class": "ftp_bruteforce",
+    "severity": "high",
+    "model_prediction": {
+      "predicted_class": "ftp_bruteforce",
+      "score": 0.9993,
+      "evidence_ids": [
+        "EV-0006"
+      ]
+    },
+    "observed_behaviour": [],
+    "model_explanation": [
+      {
+        "feature": "history",
+        "value": "ShAdDaFf",
+        "shap": 0.2978,
+        "direction": "towards",
+        "claim": "The 'history' feature, indicating a sequence of packets with specific directions, strongly contributes to the 'ftp_bruteforce' prediction. The SHAP value of 0.2978 suggests that this feature is a key ",
+        "evidence_ids": [
+          "EV-0008"
+        ]
+      },
+      {
+        "feature": "service",
+        "value": "ftp",
+        "shap": 0.1278,
+        "direction": "towards",
+        "claim": "The 'service' feature, indicating the flow uses FTP, is also a contributing factor to the prediction. However, its impact is less than the 'history' feature.",
+        "evidence_ids": [
+          "EV-0008"
+        ]
+      },
+      {
+        "feature": "src_bytes",
+        "value": 24.0,
+        "shap": 0.0637,
+        "direction": "towards",
+        "claim": "The 'src_bytes' feature, indicating the number of bytes sent by the client, contributes marginally to the prediction. However, it is not as significant as the 'history' feature.",
+        "evidence_ids": [
+          "EV-0008"
+        ]
+      }
+    ],
+    "scientific_justification": [],
+    "alternative_explanations": [],
+    "conflicting_evidence": [],
+    "uncertainty": "none",
+    "recommended_response": "Block the flow using a firewall or intrusion detection system (IDS) to prevent further malicious activity. Monitor the network for similar patterns and ensure that the system is updated with the most "
+  },
+  "findings": [],
+  "limitations": [],
+  "missing_evidence": []
+}

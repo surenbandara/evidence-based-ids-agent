@@ -1,0 +1,176 @@
+{
+ "name": "baseline",
+ "scores": {
+  "n": 20,
+  "correct": 0,
+  "accuracy": 0.0,
+  "accuracy_ci95": [
+   -1.1641658116749259e-17,
+   0.1611301254949332
+  ],
+  "macro_f1": 0.0,
+  "per_class_f1": {
+   "benign": 0.0,
+   "syn_flood": 0.0,
+   "port_scan": 0.0,
+   "ftp_bruteforce": 0.0
+  },
+  "false_positive_rate": 0.0,
+  "coverage": 0.0,
+  "decided_accuracy": null,
+  "abstention_rate": 0.0,
+  "incomplete_rate": 0.15,
+  "decision_only": {
+   "correct": 3,
+   "accuracy": 0.15,
+   "accuracy_ci95": [
+    0.05236779195949582,
+    0.36042329588695743
+   ],
+   "macro_f1": 0.25555555555555554,
+   "per_class_f1": {
+    "benign": 0.2222222222222222,
+    "syn_flood": 0.4,
+    "port_scan": 0.4,
+    "ftp_bruteforce": 0.0
+   },
+   "false_positive_rate": 0.0,
+   "coverage": 0.15,
+   "decided_accuracy": 1.0,
+   "confusion": {
+    "benign": {
+     "insufficient_evidence": 7,
+     "benign": 1
+    },
+    "syn_flood": {
+     "syn_flood": 1,
+     "insufficient_evidence": 3
+    },
+    "port_scan": {
+     "insufficient_evidence": 3,
+     "port_scan": 1
+    },
+    "ftp_bruteforce": {
+     "insufficient_evidence": 4
+    }
+   }
+  },
+  "tool_completion_rate": 0.15,
+  "structurally_valid_rate": 0.0,
+  "evidence_resolution": 1.0,
+  "unsupported_claim_rate": null,
+  "confusion": {
+   "benign": {
+    "insufficient_evidence": 8
+   },
+   "syn_flood": {
+    "insufficient_evidence": 4
+   },
+   "port_scan": {
+    "insufficient_evidence": 4
+   },
+   "ftp_bruteforce": {
+    "insufficient_evidence": 4
+   }
+  },
+  "missing_runs": [
+   "case-008144",
+   "case-005062",
+   "case-003697",
+   "case-024007",
+   "case-019246",
+   "case-007355",
+   "case-008684",
+   "case-019132",
+   "case-013670",
+   "case-003021",
+   "case-001019",
+   "case-003155",
+   "case-006728",
+   "case-011212",
+   "case-011831",
+   "case-008353",
+   "case-006323"
+  ],
+  "replaced_runs": [],
+  "diagnostic_runs": [],
+  "runs": {
+   "case-019846": "INV-20261220T170531Z-001",
+   "case-002810": "INV-20261220T165344Z-001",
+   "case-000940": "INV-20261220T165941Z-001"
+  }
+ },
+ "resources": {
+  "n": 3,
+  "seconds": {
+   "mean": 334.73333333333335,
+   "sd": 9.457448563610225,
+   "median": 334.3,
+   "min": 325.5,
+   "max": 344.4,
+   "total": 1004.2
+  },
+  "prepare_s": {
+   "mean": 38.437133666666675,
+   "sd": 4.39711508864498,
+   "median": 40.602031000000004,
+   "min": 33.377307,
+   "max": 41.332063000000005,
+   "total": 115.31140100000002
+  },
+  "tokens_in": {
+   "mean": 18856.666666666668,
+   "sd": 277.47131983924635,
+   "median": 18838.0,
+   "min": 18589.0,
+   "max": 19143.0,
+   "total": 56570.0
+  },
+  "tokens_out": {
+   "mean": 1571.6666666666667,
+   "sd": 68.98067362191625,
+   "median": 1545.0,
+   "min": 1520.0,
+   "max": 1650.0,
+   "total": 4715.0
+  },
+  "model_calls": {
+   "mean": 6.0,
+   "sd": 0.0,
+   "median": 6.0,
+   "min": 6.0,
+   "max": 6.0,
+   "total": 18.0
+  },
+  "tool_calls": {
+   "mean": 5.0,
+   "sd": 0.0,
+   "median": 5.0,
+   "min": 5.0,
+   "max": 5.0,
+   "total": 15.0
+  },
+  "peak_rss_gib": {
+   "mean": 3.072333333333333,
+   "sd": 0.005686240703077377,
+   "median": 3.074,
+   "min": 3.066,
+   "max": 3.077,
+   "total": 9.216999999999999
+  },
+  "energy_j": {
+   "mean": 8467.353333333334,
+   "sd": 287.8031866281772,
+   "median": 8545.49,
+   "min": 8148.55,
+   "max": 8708.02,
+   "total": 25402.06
+  },
+  "energy_methods": [
+   "measured by RAPL"
+  ],
+  "system_prompt": {
+   "evaluated": 3
+  }
+ }
+}

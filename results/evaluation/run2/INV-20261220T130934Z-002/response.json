@@ -1,0 +1,90 @@
+{
+  "investigation_id": "INV-20261220T130934Z-002",
+  "case_id": "case-000940",
+  "query_category": "full_investigation",
+  "status": "incomplete",
+  "answer": "Evidence validation failed; the generated answer is an unverified draft. The flow case-000940 is classified as an attack, specifically a port scan, with a high probability (score 0.9931). The observed 'REJ' connection state and dynamic dst_port_range are strong indicators of an attack. The model prediction supports this classification, and the evidence from the inspect_traffic result confirms the suspicious behavior. A recommended response is to block the suspicious IP address and monitor the network for further activity.",
+  "assessment": {
+    "decision": "attack",
+    "suspected_class": "port_scan",
+    "severity": "high",
+    "model_prediction": {
+      "predicted_class": "port_scan",
+      "score": 0.9931,
+      "evidence_ids": [
+        "EV-0002",
+        "EV-0004",
+        "EV-0006",
+        "EV-0008"
+      ]
+    },
+    "observed_behaviour": [
+      {
+        "claim": "The flow has a 'REJ' connection state",
+        "evidence_ids": [
+          "EV-0004"
+        ]
+      }
+    ],
+    "model_explanation": [
+      {
+        "feature": "history",
+        "value": "Sr",
+        "shap": 0.1912,
+        "direction": "towards",
+        "claim": "The 'Sr' history indicates a client SYN attempt, which is a common indicator of port scanning.",
+        "evidence_ids": [
+          "EV-0004"
+        ]
+      },
+      {
+        "feature": "conn_state",
+        "value": "REJ",
+        "shap": 0.1101,
+        "direction": "towards",
+        "claim": "The 'REJ' connection state is seen in 0.03% of benign flows, suggesting it is an attack indicator.",
+        "evidence_ids": [
+          "EV-0004"
+        ]
+      },
+      {
+        "feature": "dst_port_range",
+        "value": "dynamic",
+        "shap": 0.0537,
+        "direction": "towards",
+        "claim": "The dynamic dst_port_range is seen in 0.03% of benign flows, indicating potential for scanning.",
+        "evidence_ids": [
+          "EV-0004"
+        ]
+      }
+    ],
+    "scientific_justification": [
+      {
+        "claim": "The 'REJ' connection state is a strong indicator of an attack",
+        "evidence_ids": [
+          "EV-0004"
+        ],
+        "source_citations": []
+      },
+      {
+        "claim": "The high score for 'port_scan' in the run_detector result supports the attack classification",
+        "evidence_ids": [
+          "EV-0006"
+        ],
+        "source_citations": []
+      }
+    ],
+    "alternative_explanations": [],
+    "conflicting_evidence": [],
+    "uncertainty": "low",
+    "recommended_response": "Implement a firewall rule to block the suspicious IP address and monitor the network for further activity."
+  },
+  "findings": [],
+  "limitations": [
+    "The evidence is based on the flow's characteristics and the detector's prediction, but there could be other factors that influence the classification."
+  ],
+  "missing_evidence": [
+    "Additional data on the flow's network environment and potential attackers could provide more context.",
+    "More detailed information on the attacker's tactics, techniques, and procedures (TTPs) might be needed for a comprehensive analysis."
+  ]
+}

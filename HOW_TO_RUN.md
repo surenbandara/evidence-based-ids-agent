@@ -127,7 +127,7 @@ The two configurations differ in one thing only: whether the system prompt's sta
 
 | Configuration | How it runs | System prompt |
 |---|---|---|
-| Baseline | Each case in its own process: `./run.sh investigate …` | Evaluated for every case (about 44 s) |
+| Baseline | Each case in its own process: `./run.sh investigate …` | Evaluated for every case (33–41 s in the final runs) |
 | Improved | All cases in one process: `./run.sh chat …`, one question per line | Evaluated once, then restored from llama.cpp's cache |
 
 ```bash

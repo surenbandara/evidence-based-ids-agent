@@ -1,0 +1,108 @@
+{
+  "investigation_id": "INV-20261220T143712Z-017",
+  "case_id": "case-003155",
+  "query_category": "full_investigation",
+  "status": "incomplete",
+  "answer": "Evidence validation failed; the generated answer is an unverified draft. The flow case-003155 is classified as an attack, specifically a port scan, with a high severity. The model predicts a score of 0.9932, indicating a high likelihood of an attack. The observed behavior, including a 'history' of 'SrR' (client SYN) and a 'conn_state' of 'REJ' (server rejection), strongly supports this classification. The recommended response is to monitor the network for similar activities and implement additional security measures to mitigate potential threats.",
+  "assessment": {
+    "decision": "attack",
+    "suspected_class": "port_scan",
+    "severity": "high",
+    "model_prediction": {
+      "predicted_class": "port_scan",
+      "score": 0.9932,
+      "evidence_ids": [
+        "EV-0029",
+        "EV-0031"
+      ]
+    },
+    "observed_behaviour": [
+      {
+        "claim": "The flow has a history of 'SrR' (client SYN)",
+        "evidence_ids": [
+          "EV-0031"
+        ]
+      },
+      {
+        "claim": "The connection state is 'REJ' (server rejection)",
+        "evidence_ids": [
+          "EV-0031"
+        ]
+      },
+      {
+        "claim": "The dst_port_range is 'registered'",
+        "evidence_ids": [
+          "EV-0031"
+        ]
+      }
+    ],
+    "model_explanation": [
+      {
+        "feature": "history",
+        "value": "SrR",
+        "shap": 0.2007,
+        "direction": "towards",
+        "claim": "The 'history' feature with a value of 'SrR' (client SYN) had the strongest positive impact on the prediction, contributing 0.2007 to the score.",
+        "evidence_ids": [
+          "EV-0031"
+        ]
+      },
+      {
+        "feature": "conn_state",
+        "value": "REJ",
+        "shap": 0.1076,
+        "direction": "towards",
+        "claim": "The 'conn_state' feature with a value of 'REJ' (server rejection) also contributed positively, but less than the 'history' feature.",
+        "evidence_ids": [
+          "EV-0031"
+        ]
+      },
+      {
+        "feature": "src_ip_bytes_per_pkt",
+        "value": 44.0,
+        "shap": 0.1006,
+        "direction": "towards",
+        "claim": "The 'src_ip_bytes_per_pkt' feature with a value of 44.0 had a moderate positive impact.",
+        "evidence_ids": [
+          "EV-0031"
+        ]
+      }
+    ],
+    "scientific_justification": [
+      {
+        "claim": "The model's prediction of 'port_scan' is supported by the 'history' feature, which indicates a client SYN packet, a common sign of a port scan.",
+        "evidence_ids": [
+          "EV-0031"
+        ],
+        "source_citations": []
+      },
+      {
+        "claim": "The 'conn_state' of 'REJ' (server rejection) is a strong indicator of an attack, as it suggests the server did not respond to the client's request.",
+        "evidence_ids": [
+          "EV-0031"
+        ],
+        "source_citations": []
+      },
+      {
+        "claim": "The 'dst_port_range' of 'registered' is associated with well-known services, which can be a red flag for an attack.",
+        "evidence_ids": [
+          "EV-0031"
+        ],
+        "source_citations": []
+      }
+    ],
+    "alternative_explanations": [],
+    "conflicting_evidence": [],
+    "uncertainty": "low",
+    "recommended_response": "Monitor the network for similar activities and implement additional security measures such as rate limiting, intrusion detection systems, and network segmentation to mitigate potential threats. The IP"
+  },
+  "findings": [],
+  "limitations": [
+    "The investigation relied on the model's prediction and the traffic data, but there may be cases where the model's classification is not accurate due to the complexity of network traffic.",
+    "missing_evidence",
+    "answer"
+  ],
+  "missing_evidence": [
+    "The specific details of the traffic pattern and the exact nature of the port scan are not fully detailed in the provided data."
+  ]
+}

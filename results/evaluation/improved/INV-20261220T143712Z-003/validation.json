@@ -1,0 +1,62 @@
+{
+  "investigation_id": "INV-20261220T143712Z-003",
+  "query_category": "full_investigation",
+  "status": "incomplete",
+  "schema_validation": {
+    "passed": true,
+    "errors": []
+  },
+  "tool_validation": {
+    "required_tools": [
+      "query_flows",
+      "inspect_traffic",
+      "run_detector",
+      "explain_prediction",
+      "retrieve_knowledge"
+    ],
+    "completed_tools": [
+      "query_flows",
+      "inspect_traffic",
+      "run_detector",
+      "explain_prediction",
+      "retrieve_knowledge"
+    ],
+    "missing_tools": [],
+    "passed": true
+  },
+  "evidence_validation": {
+    "total_references": 10,
+    "resolved_references": 10,
+    "unresolved_references": [],
+    "findings_without_evidence": [],
+    "resolution_rate": 1.0,
+    "passed": true
+  },
+  "source_validation": {
+    "total_citations": 1,
+    "resolved_citations": 0,
+    "unresolved_citations": [
+      {
+        "evidence_id": "EV-0008",
+        "passage_id": "MITRE-T1046-02",
+        "at": "assessment.scientific_justification[0].source_citations[0]",
+        "reason": "EV-0008 is not a retrieve_knowledge result"
+      }
+    ],
+    "passed": false
+  },
+  "structural_validation": {
+    "passed": false,
+    "errors": [
+      "model_explanation[0]: cite inspection confirming the same observed feature value",
+      "model_explanation[1]: cite inspection confirming the same observed feature value",
+      "model_explanation[2]: cite inspection confirming the same observed feature value"
+    ]
+  },
+  "factual_review": {
+    "status": "not_evaluated",
+    "note": "these checks show the answer is built from real evidence of this investigation, not that its claims are true; claims are reviewed by hand"
+  },
+  "structurally_valid": false,
+  "complete": false
+}

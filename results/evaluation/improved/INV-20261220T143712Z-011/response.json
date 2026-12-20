@@ -1,0 +1,104 @@
+{
+  "investigation_id": "INV-20261220T143712Z-011",
+  "case_id": "case-008684",
+  "query_category": "full_investigation",
+  "status": "incomplete",
+  "answer": "Evidence validation failed; the generated answer is an unverified draft. This flow is classified as an attack, specifically a SYN flood. The attack is characterized by a high probability of being a SYN flood (65.16% score), midstream traffic (conn_state: OTH), and a high value of src_ip_bytes_per_pkt (40.0). The recommended response is to block the source IP address or the specific port being targeted and to implement SYN Cookies to defend against such attacks.",
+  "assessment": {
+    "decision": "attack",
+    "suspected_class": "syn_flood",
+    "severity": "high",
+    "model_prediction": {
+      "predicted_class": "syn_flood",
+      "score": 0.6516,
+      "evidence_ids": [
+        "EV-0006",
+        "EV-0008"
+      ]
+    },
+    "observed_behaviour": [
+      {
+        "claim": "The flow has a high probability of being a SYN flood (65.16% score)",
+        "evidence_ids": [
+          "EV-0006"
+        ]
+      },
+      {
+        "claim": "The flow's connection state is 'OTH' (midstream traffic)",
+        "evidence_ids": [
+          "EV-0004"
+        ]
+      },
+      {
+        "claim": "The flow's src_ip_bytes_per_pkt is 40.0, which is within the 1st to 5th percentiles of benign flows",
+        "evidence_ids": [
+          "EV-0004"
+        ]
+      },
+      {
+        "claim": "The flow's dst_port_range is 'well_known'",
+        "evidence_ids": [
+          "EV-0004"
+        ]
+      }
+    ],
+    "model_explanation": [
+      {
+        "feature": "src_ip_bytes_per_pkt",
+        "value": 40.0,
+        "shap": 0.198,
+        "direction": "towards",
+        "claim": "A high value of src_ip_bytes_per_pkt indicates a large number of packets with minimal overhead, which is characteristic of a SYN flood attack.",
+        "evidence_ids": [
+          "EV-0008"
+        ]
+      },
+      {
+        "feature": "dst_port_range",
+        "value": "well_known",
+        "shap": 0.0857,
+        "direction": "towards",
+        "claim": "The 'well_known' dst_port_range suggests that the port is a standard service, which is common in SYN floods.",
+        "evidence_ids": [
+          "EV-0008"
+        ]
+      },
+      {
+        "feature": "conn_state",
+        "value": "OTH",
+        "shap": -0.0353,
+        "direction": "neutral",
+        "claim": "The 'OTH' conn_state indicates midstream traffic, which is a typical characteristic of a SYN flood attack.",
+        "evidence_ids": [
+          "EV-0008"
+        ]
+      }
+    ],
+    "scientific_justification": [
+      {
+        "claim": "The flow is classified as a SYN flood",
+        "evidence_ids": [
+          "EV-0006",
+          "EV-0008"
+        ],
+        "source_citations": [
+          {
+            "evidence_id": "EV-0008",
+            "passage_id": "MITRE-T1499.001-02"
+          }
+        ]
+      }
+    ],
+    "alternative_explanations": [],
+    "conflicting_evidence": [],
+    "uncertainty": "none",
+    "recommended_response": "Block the source IP address or the specific port being targeted. Implement SYN Cookies to defend against SYN floods. Monitor network traffic for similar patterns and ensure that the system has proper "
+  },
+  "findings": [],
+  "limitations": [
+    "The investigation is complete with sufficient evidence based on the available data and tools."
+  ],
+  "missing_evidence": [
+    "The exact source IP address and the specific port being targeted are not provided in the flow details."
+  ]
+}

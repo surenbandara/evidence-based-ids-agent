@@ -1,0 +1,77 @@
+{
+  "investigation_id": "INV-20261220T143712Z-009",
+  "case_id": "case-011212",
+  "query_category": "full_investigation",
+  "status": "incomplete",
+  "answer": "Evidence validation failed; the generated answer is an unverified draft. The flow case-011212 is classified as an attack. The model predicts it as an 'ftp_bruteforce' attack, primarily due to the history of packet exchanges (ShAdtDTaFf) and the service being FTP, which is commonly associated with brute force attacks. The SHAP analysis confirms that the 'history' feature was the most significant contributor to the prediction. The flow's behavior indicates a potential attack, and the recommended response is to monitor and mitigate threats related to FTP service discovery.",
+  "assessment": {
+    "decision": "attack",
+    "suspected_class": "ftp_bruteforce",
+    "severity": "high",
+    "model_prediction": {
+      "predicted_class": "ftp_bruteforce",
+      "score": 0.9998,
+      "evidence_ids": [
+        "EV-0006",
+        "EV-0008"
+      ]
+    },
+    "observed_behaviour": [
+      {
+        "claim": "The flow has a history of ShAdtDTaFf, indicating a potential attack pattern.",
+        "evidence_ids": [
+          "EV-0004"
+        ]
+      },
+      {
+        "claim": "The service is FTP, which is commonly used for brute force attacks.",
+        "evidence_ids": [
+          "EV-0004"
+        ]
+      }
+    ],
+    "model_explanation": [
+      {
+        "feature": "history",
+        "value": "ShAdtDTaFf",
+        "shap": 0.2989,
+        "direction": "towards",
+        "claim": "The history of packets (ShAdtDTaFf) significantly influenced the model's prediction of an attack.",
+        "evidence_ids": [
+          "EV-0008"
+        ]
+      },
+      {
+        "feature": "service",
+        "value": "ftp",
+        "shap": 0.1209,
+        "direction": "towards",
+        "claim": "The service being FTP contributes to the model's prediction of an attack.",
+        "evidence_ids": [
+          "EV-0008"
+        ]
+      }
+    ],
+    "scientific_justification": [
+      {
+        "claim": "The flow's service is FTP, which is associated with brute force attacks.",
+        "evidence_ids": [
+          "EV-0008"
+        ],
+        "source_citations": [
+          {
+            "evidence_id": "EV-0008",
+            "passage_id": "MITRE-T1046-02"
+          }
+        ]
+      }
+    ],
+    "alternative_explanations": [],
+    "conflicting_evidence": [],
+    "uncertainty": "low",
+    "recommended_response": "Monitor the network for further suspicious activity related to FTP service discovery and consider implementing firewalls or intrusion detection systems to block unauthorized access attempts."
+  },
+  "findings": [],
+  "limitations": [],
+  "missing_evidence": []
+}

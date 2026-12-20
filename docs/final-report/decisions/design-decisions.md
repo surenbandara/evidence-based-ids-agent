@@ -263,7 +263,7 @@ The answer keeps observations, predictions, attributions and the scientific just
 
 ### 3.9 Resources
 - **Prompt cache:** the system prompt is evaluated once per process and its KV state reused for later questions
-  (first question about 44–68 s to evaluate it, later ones about 10 ms). This is my Part 4.2 switch (section 4.2).
+  (33–41 s to evaluate it in the final runs, then about 10 ms for each later question). This is my Part 4.2 switch (section 4.2).
 - **Short observations:** a query returns the count and IDs, TreeSHAP the strongest grouped features, a retrieval at
   most 3 passages; full results stay in the scratchpad.
 - **Reply budget:** a reply's length is capped by the context actually left, keeping room for the final answer; the
@@ -292,10 +292,11 @@ The answer keeps observations, predictions, attributions and the scientific just
   [evaluation-cases.md](../evaluation-cases.md).
 - **Blinding:** the selection script writes labels only to `artifacts/evaluator/`; the questions file is label-free
   and shuffled. The running system never sees labels; scoring reads them only after the runs.
-- **Scoring:** `insufficient_evidence` and incomplete investigations count as wrong in accuracy and macro F1;
-  abstention and coverage are reported beside them. After answers became final (4.4), most answers fail validation
-  and so count as wrong, even when the decision is right; I therefore also report decision accuracy, the same
-  measures on the decision the agent stated, whatever its status, labelled as such.
+- **Scoring:** incomplete means one or more validation checks failed, not that the decision is wrong. Verified
+  (strict) accuracy and macro F1 count a decision only if the investigation is completed; `insufficient_evidence`
+  and incomplete investigations do not count. After answers became final (4.4), most answers fail a check even when
+  the decision is right, so I also report decision accuracy: the same measures on the decision the agent stated,
+  whatever its status, labelled as such. Abstention and coverage are reported beside them.
 - **Diagnostic:** one port-scan case is rerun with `--diagnostic no-knowledge`, so `retrieve_knowledge` returns no
   passages. It is labelled in the report and in `investigation.json`.
 - **Runs:** one case at a time, no batch runner.
@@ -362,7 +363,25 @@ The answer keeps observations, predictions, attributions and the scientific just
 
 ### 4.7 What the report compares
 - Runs 1, 2 and the final run on the same cases and hardware: time per case, share of time in turned-back answers,
-  completed and valid answers. The Part 4.2 pair on its 3 cases: time, tokens, calls, peak memory and energy.
+  required tools used and decisions right (`docs/final-report/figures/results_runs.png`). The Part 4.2 pair on its
+  3 cases: time, tokens, calls, peak memory and energy (`results_cache.png`).
+
+### 4.8 The final run (commit 698347f)
+- **Improved run:** all 20 cases finished, 407 s per case on average (2.2 h). The stated decision was right in 16 of 20
+  (80%); every typical and attack-like case was right, and all four errors are hard cases. 17 of 20 used every
+  required tool; none passed every validation check, mostly because the SHAP entries did not also cite the inspection
+  showing the same value (17 of 20). Incomplete is a validation result, not a wrong decision.
+- **On the 6 cases runs 1 and 2 also finished:** mean time 940 → 454 → 297 s; required tools used 1 → 3 → 6 of 6;
+  decisions right 0 → 2 → 6 of 6. Making answers final and naming the tools still needed did what I intended.
+- **Baseline against improved, the same 3 cases:** 335 → 310 s per case (−7.5%), prompt preparation 38.4 → 11.1 s
+  (33 s once, then 0), energy 8.47 → 7.80 kJ (−7.8%), the same tokens, calls and memory. The answers were word-for-word
+  identical (seed 42): the cache changes the cost, not the result.
+- **Diagnostic (no passages):** the agent cited no passage, stated that no security knowledge was found, raised its
+  uncertainty from low to medium and kept the port-scan decision.
+- **Audit:** my rules (R1–R4 in `src/evaluation/audit_sheet.py`) find 38 of 150 claims unsupported (25%), 28 of them
+  justifications without an on-topic passage. I reviewed and approved the sheet (`results/evaluation/audit-sheet.md`).
+- **Measurement notes:** I ran the test suite during improved cases 1 and 2, and the screen recorder ran during
+  baseline case 1 (19 s of CPU in 6 minutes).
 
 ---
 

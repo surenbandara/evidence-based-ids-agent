@@ -1,0 +1,106 @@
+{
+  "investigation_id": "INV-20261220T143712Z-013",
+  "case_id": "case-001019",
+  "query_category": "full_investigation",
+  "status": "incomplete",
+  "answer": "Evidence validation failed; the generated answer is an unverified draft. The flow case-001019 is classified as an attack, specifically a port scan. The model predicts this with a high score (0.9879) and attributes the classification to the flow's connection state (REJ), history (Sr), and dst_port_range (registered). These features indicate a potential attack, and the recommended response is to monitor and block such scans.",
+  "assessment": {
+    "decision": "attack",
+    "suspected_class": "port_scan",
+    "severity": "high",
+    "model_prediction": {
+      "predicted_class": "port_scan",
+      "score": 0.9879,
+      "evidence_ids": [
+        "EV-0006",
+        "EV-0008"
+      ]
+    },
+    "observed_behaviour": [
+      {
+        "claim": "The flow has a conn_state of REJ",
+        "evidence_ids": [
+          "EV-0004"
+        ]
+      },
+      {
+        "claim": "The flow's history is Sr",
+        "evidence_ids": [
+          "EV-0004"
+        ]
+      },
+      {
+        "claim": "The flow's dst_port_range is registered",
+        "evidence_ids": [
+          "EV-0004"
+        ]
+      }
+    ],
+    "model_explanation": [
+      {
+        "feature": "history",
+        "value": "Sr",
+        "shap": 0.1947,
+        "direction": "towards",
+        "claim": "The SHAP value indicates that the 'history' feature contributes positively to the model's prediction of port_scan.",
+        "evidence_ids": [
+          "EV-0008"
+        ]
+      },
+      {
+        "feature": "conn_state",
+        "value": "REJ",
+        "shap": 0.105,
+        "direction": "towards",
+        "claim": "The SHAP value indicates that the 'conn_state' feature contributes positively to the model's prediction of port_scan.",
+        "evidence_ids": [
+          "EV-0008"
+        ]
+      },
+      {
+        "feature": "dst_port_range",
+        "value": "registered",
+        "shap": 0.068,
+        "direction": "towards",
+        "claim": "The SHAP value indicates that the 'dst_port_range' feature contributes positively to the model's prediction of port_scan.",
+        "evidence_ids": [
+          "EV-0008"
+        ]
+      }
+    ],
+    "scientific_justification": [
+      {
+        "claim": "The flow's conn_state is REJ",
+        "evidence_ids": [
+          "EV-0004"
+        ],
+        "source_citations": []
+      },
+      {
+        "claim": "The flow's history is Sr",
+        "evidence_ids": [
+          "EV-0004"
+        ],
+        "source_citations": []
+      },
+      {
+        "claim": "The flow's dst_port_range is registered",
+        "evidence_ids": [
+          "EV-0004"
+        ],
+        "source_citations": []
+      }
+    ],
+    "alternative_explanations": [],
+    "conflicting_evidence": [],
+    "uncertainty": "low",
+    "recommended_response": "Monitor the network for similar scans and implement firewall rules to block known scanning IP ranges."
+  },
+  "findings": [],
+  "limitations": [
+    "The model's prediction is based on training data, which may not cover all possible attack scenarios."
+  ],
+  "missing_evidence": [
+    "The detector's training data might not have included all types of port scans, which could affect the model's accuracy."
+  ]
+}

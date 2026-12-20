@@ -164,3 +164,10 @@ def test_decision_accuracy_is_reported_beside_the_strict_accuracy(tmp_path):
     assert d["coverage"] == pytest.approx(2 / 3)
     assert d["per_class_f1"]["syn_flood"] == 1.0 and d["false_positive_rate"] == 0.0
     assert d["confusion"]["port_scan"] == {"insufficient_evidence": 1}
+
+
+def test_the_wilson_interval_never_goes_below_zero_or_above_one():
+    from evaluation.score import wilson
+    low, _ = wilson(0, 20)
+    _, high = wilson(20, 20)
+    assert low >= 0.0 and high <= 1.0

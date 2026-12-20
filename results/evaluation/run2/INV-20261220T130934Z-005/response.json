@@ -1,0 +1,84 @@
+{
+  "investigation_id": "INV-20261220T130934Z-005",
+  "case_id": "case-007355",
+  "query_category": "full_investigation",
+  "status": "incomplete",
+  "answer": "Evidence validation failed; the generated answer is an unverified draft. The flow case-007355 is classified as an attack, specifically a syn_flood attack. The evidence includes a connection state of RSTO, an unusual src_ip_bytes_per_pkt value, and a non-zero syn_flood score. The recommended response is to implement rate limiting and SYN flood mitigation strategies.",
+  "assessment": {
+    "decision": "attack",
+    "suspected_class": "syn_flood",
+    "severity": "high",
+    "model_prediction": {
+      "predicted_class": "syn_flood",
+      "score": 0.0972,
+      "evidence_ids": [
+        "EV-0002",
+        "EV-0004",
+        "EV-0006",
+        "EV-0008"
+      ]
+    },
+    "observed_behaviour": [
+      {
+        "claim": "The flow has a connection state of RSTO (Connection established, originator aborted)",
+        "evidence_ids": [
+          "EV-0004"
+        ]
+      }
+    ],
+    "model_explanation": [
+      {
+        "feature": "src_ip_bytes_per_pkt",
+        "value": 43.4286,
+        "shap": 0.2003,
+        "direction": "towards",
+        "claim": "The value is between the 1st and 5th percentiles of benign training connections, indicating an unusual pattern.",
+        "evidence_ids": [
+          "EV-0004"
+        ]
+      },
+      {
+        "feature": "history",
+        "value": "ShR",
+        "shap": 0.0814,
+        "direction": "towards",
+        "claim": "The history indicates a SYN-ACK and RST, which is a common pattern in syn_flood attacks.",
+        "evidence_ids": [
+          "EV-0004"
+        ]
+      }
+    ],
+    "scientific_justification": [
+      {
+        "claim": "SYN flooding is a common attack where a large number of SYN packets are sent without the corresponding ACK packets, leading to exhaustion of the system's resources.",
+        "evidence_ids": [
+          "EV-0006"
+        ],
+        "source_citations": [
+          {
+            "evidence_id": "EV-0011",
+            "passage_id": "RFC4987-04",
+            "document_id": "RFC4987",
+            "document_title": "RFC 4987: TCP SYN Flooding Attacks and Common Mitigations",
+            "organisation": "IETF",
+            "source_url": "https://www.rfc-editor.org/rfc/rfc4987.txt",
+            "section": null,
+            "page": null,
+            "paragraph_id": null
+          }
+        ]
+      }
+    ],
+    "alternative_explanations": [],
+    "conflicting_evidence": [],
+    "uncertainty": "medium",
+    "recommended_response": "Implement rate limiting and SYN flood mitigation strategies, such as using a firewall or a packet filtering device to block excessive SYN packets."
+  },
+  "findings": [],
+  "limitations": [
+    "The model's prediction is based on the provided data and may not account for all variables"
+  ],
+  "missing_evidence": [
+    "The exact nature of the attack (e.g., whether it's a syn_flood or another type of attack)"
+  ]
+}

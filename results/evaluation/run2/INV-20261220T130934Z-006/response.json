@@ -1,0 +1,29 @@
+{
+  "investigation_id": "INV-20261220T130934Z-006",
+  "case_id": "case-024007",
+  "query_category": "full_investigation",
+  "status": "incomplete",
+  "answer": "Insufficient verified evidence to answer the investigation.",
+  "assessment": {
+    "decision": "insufficient_evidence",
+    "suspected_class": null,
+    "severity": "none",
+    "model_prediction": null,
+    "observed_behaviour": [],
+    "model_explanation": [],
+    "scientific_justification": [],
+    "alternative_explanations": [],
+    "conflicting_evidence": [],
+    "uncertainty": "Not established",
+    "recommended_response": "Collect the missing evidence before concluding."
+  },
+  "findings": [],
+  "limitations": [
+    "The model could not produce a validated answer within the remaining budget.",
+    "Stopped: A definitive decision needs a successful result from every required tool, and this investigation has none yet from: run_detector, explain_prediction, retrieve_knowledge. These tools are avail"
+  ],
+  "missing_evidence": [
+    "Missing required evidence: run_detector, explain_prediction, retrieve_knowledge",
+    "A validated final answer is unavailable."
+  ]
+}

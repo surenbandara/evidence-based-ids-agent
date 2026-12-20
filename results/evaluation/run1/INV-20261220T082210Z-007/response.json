@@ -1,0 +1,112 @@
+{
+  "investigation_id": "INV-20261220T082210Z-007",
+  "case_id": "case-011831",
+  "query_category": "full_investigation",
+  "status": "completed",
+  "answer": "The flow case-011831 is classified as an attack, specifically FTP brute force, with a high probability score of 0.9993. The observed behaviour includes an unusual history pattern 'ShAdDaFf' and the 'ftp' service, which are characteristic of brute force attacks. The model's prediction is supported by the retrieved knowledge about FTP brute force attacks, confirming the attack is likely an FTP brute force. The recommended response is to monitor the flow and apply security measures to prevent unauthorized access.",
+  "assessment": {
+    "decision": "attack",
+    "suspected_class": "ftp_bruteforce",
+    "severity": "high",
+    "model_prediction": {
+      "predicted_class": "ftp_bruteforce",
+      "score": 0.9993,
+      "evidence_ids": [
+        "EV-0008"
+      ]
+    },
+    "observed_behaviour": [
+      {
+        "claim": "The flow has an 'ftp' service",
+        "evidence_ids": [
+          "EV-0004",
+          "EV-0002"
+        ]
+      },
+      {
+        "claim": "The history pattern 'ShAdDaFf' is unusual",
+        "evidence_ids": [
+          "EV-0004",
+          "EV-0002"
+        ]
+      }
+    ],
+    "model_explanation": [
+      {
+        "feature": "history",
+        "value": "ShAdDaFf",
+        "shap": 0.2978,
+        "direction": "towards",
+        "claim": "The 'ShAdDaFf' history pattern indicates multiple login attempts, which is a strong indicator of an FTP brute force attack",
+        "evidence_ids": [
+          "EV-0004",
+          "EV-0010"
+        ]
+      },
+      {
+        "feature": "service",
+        "value": "ftp",
+        "shap": 0.1278,
+        "direction": "towards",
+        "claim": "The 'ftp' service is commonly targeted in brute force attacks",
+        "evidence_ids": [
+          "EV-0004",
+          "EV-0010"
+        ]
+      }
+    ],
+    "scientific_justification": [
+      {
+        "claim": "FTP brute force attacks target commonly used services like FTP",
+        "evidence_ids": [
+          "EV-0004",
+          "EV-0017"
+        ],
+        "source_citations": [
+          {
+            "evidence_id": "EV-0017",
+            "passage_id": "MITRE-T1110.001-02",
+            "document_id": "MITRE-T1110.001",
+            "document_title": "MITRE ATT&CK T1110.001: Brute Force: Password Guessing",
+            "organisation": "The MITRE Corporation",
+            "source_url": "https://attack.mitre.org/techniques/T1110/001/",
+            "section": null,
+            "page": null,
+            "paragraph_id": null
+          }
+        ]
+      },
+      {
+        "claim": "Password spraying is a common technique in brute force attacks",
+        "evidence_ids": [
+          "EV-0004",
+          "EV-0017"
+        ],
+        "source_citations": [
+          {
+            "evidence_id": "EV-0017",
+            "passage_id": "MITRE-T1110.001-03",
+            "document_id": "MITRE-T1110.001",
+            "document_title": "MITRE ATT&CK T1110.001: Brute Force: Password Guessing",
+            "organisation": "The MITRE Corporation",
+            "source_url": "https://attack.mitre.org/techniques/T1110/001/",
+            "section": null,
+            "page": null,
+            "paragraph_id": null
+          }
+        ]
+      }
+    ],
+    "alternative_explanations": [],
+    "conflicting_evidence": [],
+    "uncertainty": "low",
+    "recommended_response": "Monitor the flow for further activity and apply appropriate security measures, such as blocking the IP address or limiting access to the FTP service. Additionally, review the network for any other\u53ef\u7591 ("
+  },
+  "findings": [],
+  "limitations": [
+    "The model's prediction is based on the detector's analysis, which may not account for all possible scenarios"
+  ],
+  "missing_evidence": [
+    "The exact details of the brute force attempts, such as the specific passwords used or the number of failed attempts"
+  ]
+}

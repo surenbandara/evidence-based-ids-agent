@@ -1,0 +1,226 @@
+{
+  "session_id": "20261220T130934Z",
+  "run": 6,
+  "question": "Investigate flow case-024007. Is it benign or an attack? Justify your decision with evidence and recommend a response.",
+  "pids": [
+    160072
+  ],
+  "started_at": "2026-12-20T13:49:59.181+00:00",
+  "duration_s": 309.541,
+  "interval_s": 0.5,
+  "samples": 619,
+  "cpu_cores": 12,
+  "cpu_temp_sensor": "coretemp/Package id 0",
+  "cpu_temp_high_c": 100.0,
+  "steps": [
+    {
+      "name": "LLM",
+      "start": 0.009,
+      "end": 32.738
+    },
+    {
+      "name": "query_flows",
+      "start": 32.739,
+      "end": 32.739
+    },
+    {
+      "name": "LLM",
+      "start": 32.74,
+      "end": 55.916
+    },
+    {
+      "name": "inspect_traffic",
+      "start": 55.917,
+      "end": 55.917
+    },
+    {
+      "name": "LLM",
+      "start": 55.919,
+      "end": 94.008
+    },
+    {
+      "name": "run_detector",
+      "start": 94.01,
+      "end": 94.01
+    },
+    {
+      "name": "LLM",
+      "start": 94.011,
+      "end": 123.844
+    },
+    {
+      "name": "retrieve_knowledge",
+      "start": 123.845,
+      "end": 123.845
+    },
+    {
+      "name": "LLM",
+      "start": 123.845,
+      "end": 146.599
+    },
+    {
+      "name": "read_scratchpad",
+      "start": 146.6,
+      "end": 146.6
+    },
+    {
+      "name": "LLM",
+      "start": 146.601,
+      "end": 173.04
+    },
+    {
+      "name": "run_detector",
+      "start": 173.041,
+      "end": 173.041
+    },
+    {
+      "name": "LLM",
+      "start": 173.042,
+      "end": 197.743
+    },
+    {
+      "name": "LLM",
+      "start": 197.744,
+      "end": 215.047
+    },
+    {
+      "name": "LLM",
+      "start": 215.048,
+      "end": 309.522
+    },
+    {
+      "name": "prepare",
+      "start": -0.0,
+      "end": 0.004
+    },
+    {
+      "name": "validate",
+      "start": 309.523,
+      "end": 309.524
+    },
+    {
+      "name": "report",
+      "start": 309.525,
+      "end": 309.525
+    }
+  ],
+  "images": [
+    "cpu_percent.png",
+    "cpu_per_core.png",
+    "cpu_temp.png",
+    "throttling.png",
+    "cpu_freq.png",
+    "ram.png",
+    "power.png",
+    "energy_by_step.png",
+    "disk_io.png"
+  ],
+  "conditions": {
+    "start": {
+      "power_source": "mains",
+      "battery_pct": 60,
+      "cpu_governor": "powersave",
+      "energy_performance_preference": "balance_performance",
+      "turbo": true
+    },
+    "end": {
+      "power_source": "mains",
+      "battery_pct": 65,
+      "cpu_governor": "powersave",
+      "energy_performance_preference": "balance_performance",
+      "turbo": true
+    }
+  },
+  "throttling": {
+    "package_events": 0,
+    "package_ms": 0,
+    "core_events": 0,
+    "cores_throttled": 0,
+    "worst_core_ms": 0
+  },
+  "battery_energy": null,
+  "energy": {
+    "cpu": "measured by RAPL",
+    "ram": "estimated: 10 W",
+    "codecarbon_cpu_mode": "intel_rapl",
+    "country_iso_code": "LKA",
+    "pue": 1.0,
+    "measured_s": 309.54,
+    "cpu_j": 4640.52,
+    "ram_j": 3093.05,
+    "total_j": 7733.57,
+    "total_wh": 2.14821,
+    "co2_g": 0.70736,
+    "by_step": {
+      "LLM": {
+        "j": 7732.48,
+        "share": 0.9999,
+        "co2_g": 0.70726
+      },
+      "other": {
+        "j": 0.97,
+        "share": 0.0001,
+        "co2_g": 9e-05
+      },
+      "prepare": {
+        "j": 0.1,
+        "share": 0.0,
+        "co2_g": 1e-05
+      },
+      "validate": {
+        "j": 0.02,
+        "share": 0.0,
+        "co2_g": 0.0
+      }
+    }
+  },
+  "proc_cpu_pct": {
+    "mean": 689.06,
+    "max": 1194.8
+  },
+  "machine_cpu_pct": {
+    "mean": 803.65,
+    "max": 1200.0
+  },
+  "background_cpu_pct": {
+    "mean": 114.61,
+    "max": 446.2
+  },
+  "cpu_temp_c": {
+    "mean": 73.89,
+    "max": 87.0
+  },
+  "throttle_ms": {
+    "mean": 0.0,
+    "max": 0
+  },
+  "cpu_freq_mhz": {
+    "mean": 1765.65,
+    "max": 2891
+  },
+  "proc_rss_gib": {
+    "mean": 3.15,
+    "max": 3.148
+  },
+  "machine_ram_used_gib": {
+    "mean": 10.31,
+    "max": 10.704
+  },
+  "proc_read_mbps": {
+    "mean": 0.0,
+    "max": 0.0
+  },
+  "proc_write_mbps": {
+    "mean": 0.0,
+    "max": 0.016
+  },
+  "battery_w": null,
+  "cpu_power_w": {
+    "mean": 14.99,
+    "max": 25.43
+  },
+  "ram_power_w": {
+    "mean": 9.99,
+    "max": 10.0
+  }
+}

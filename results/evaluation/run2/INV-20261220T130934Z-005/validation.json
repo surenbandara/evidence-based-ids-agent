@@ -1,0 +1,57 @@
+{
+  "investigation_id": "INV-20261220T130934Z-005",
+  "query_category": "full_investigation",
+  "status": "incomplete",
+  "schema_validation": {
+    "passed": true,
+    "errors": []
+  },
+  "tool_validation": {
+    "required_tools": [
+      "query_flows",
+      "inspect_traffic",
+      "run_detector",
+      "explain_prediction",
+      "retrieve_knowledge"
+    ],
+    "completed_tools": [
+      "query_flows",
+      "inspect_traffic",
+      "run_detector",
+      "explain_prediction",
+      "retrieve_knowledge"
+    ],
+    "missing_tools": [],
+    "passed": true
+  },
+  "evidence_validation": {
+    "total_references": 9,
+    "resolved_references": 9,
+    "unresolved_references": [],
+    "findings_without_evidence": [],
+    "resolution_rate": 1.0,
+    "passed": true
+  },
+  "source_validation": {
+    "total_citations": 1,
+    "resolved_citations": 1,
+    "unresolved_citations": [],
+    "passed": true
+  },
+  "structural_validation": {
+    "passed": false,
+    "errors": [
+      "model_explanation[0]: feature not found in cited TreeSHAP for target",
+      "model_explanation[1]: feature not found in cited TreeSHAP for target",
+      "assessment.model_prediction says syn_flood 0.0972, but EV-0006 gives case-007355 benign 0.8915",
+      "assessment.model_explanation[0] cites no explain_prediction result",
+      "assessment.model_explanation[1] cites no explain_prediction result"
+    ]
+  },
+  "factual_review": {
+    "status": "not_evaluated",
+    "note": "these checks show the answer is built from real evidence of this investigation, not that its claims are true; claims are reviewed by hand"
+  },
+  "structurally_valid": false,
+  "complete": false
+}

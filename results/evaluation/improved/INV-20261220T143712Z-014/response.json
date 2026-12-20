@@ -1,0 +1,94 @@
+{
+  "investigation_id": "INV-20261220T143712Z-014",
+  "case_id": "case-006728",
+  "query_category": "full_investigation",
+  "status": "incomplete",
+  "answer": "Evidence validation failed; the generated answer is an unverified draft. The flow case-006728 is likely an attack, as it exhibits unusual connection states and history that are rare in benign traffic. The model predicted it as benign, but the evidence suggests it may be a syn_flood or similar attack. A deep investigation is recommended to confirm the nature of the attack and to implement appropriate security measures.",
+  "assessment": {
+    "decision": "attack",
+    "suspected_class": "syn_flood",
+    "severity": "high",
+    "model_prediction": {
+      "predicted_class": "benign",
+      "score": 0.5228,
+      "evidence_ids": [
+        "EV-0006",
+        "EV-0008"
+      ]
+    },
+    "observed_behaviour": [
+      {
+        "claim": "conn_state=REJ is seen in 0.03% of benign flows",
+        "evidence_ids": [
+          "EV-0004",
+          "EV-0008"
+        ]
+      },
+      {
+        "claim": "history=ShRAr is seen in 0.01% of benign flows",
+        "evidence_ids": [
+          "EV-0004",
+          "EV-0008"
+        ]
+      }
+    ],
+    "model_explanation": [
+      {
+        "feature": "dst_ip_bytes_per_pkt",
+        "value": 50.0,
+        "shap": 0.1362,
+        "direction": "towards",
+        "claim": "This feature contributes positively to the model's prediction of benign behavior.",
+        "evidence_ids": [
+          "EV-0008"
+        ]
+      },
+      {
+        "feature": "src_ip_bytes_per_pkt",
+        "value": 54.666666666666664,
+        "shap": 0.0836,
+        "direction": "towards",
+        "claim": "This feature contributes positively to the model's prediction of benign behavior.",
+        "evidence_ids": [
+          "EV-0008"
+        ]
+      },
+      {
+        "feature": "conn_state",
+        "value": "REJ",
+        "shap": -0.0675,
+        "direction": "away",
+        "claim": "This feature contributes negatively to the model's prediction of benign behavior.",
+        "evidence_ids": [
+          "EV-0008"
+        ]
+      }
+    ],
+    "scientific_justification": [
+      {
+        "claim": "Open ports are a primary target for attacks",
+        "evidence_ids": [
+          "EV-0008"
+        ],
+        "source_citations": [
+          {
+            "evidence_id": "EV-0008",
+            "passage_id": "NMAP-03"
+          }
+        ]
+      }
+    ],
+    "alternative_explanations": [],
+    "conflicting_evidence": [],
+    "uncertainty": "medium",
+    "recommended_response": "Perform a deep investigation to confirm whether the flow is an attack. Consider using additional detection methods such as network segmentation and intrusion prevention systems to further verify the\u6d41\u91cf"
+  },
+  "findings": [],
+  "limitations": [
+    "The model's prediction may not account for all attack vectors",
+    "The evidence may not be sufficient to definitively classify the flow"
+  ],
+  "missing_evidence": [
+    "Further analysis of the flow's network environment and potential attack patterns"
+  ]
+}

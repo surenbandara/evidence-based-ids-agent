@@ -1,0 +1,52 @@
+{
+  "investigation_id": "INV-20261220T082210Z-001",
+  "query_category": "full_investigation",
+  "status": "incomplete",
+  "schema_validation": {
+    "passed": true,
+    "errors": []
+  },
+  "tool_validation": {
+    "required_tools": [
+      "query_flows",
+      "inspect_traffic",
+      "run_detector",
+      "explain_prediction",
+      "retrieve_knowledge"
+    ],
+    "completed_tools": [
+      "query_flows",
+      "inspect_traffic"
+    ],
+    "missing_tools": [
+      "run_detector",
+      "explain_prediction",
+      "retrieve_knowledge"
+    ],
+    "passed": false
+  },
+  "evidence_validation": {
+    "total_references": 0,
+    "resolved_references": 0,
+    "unresolved_references": [],
+    "findings_without_evidence": [],
+    "resolution_rate": null,
+    "passed": true
+  },
+  "source_validation": {
+    "total_citations": 0,
+    "resolved_citations": 0,
+    "unresolved_citations": [],
+    "passed": true
+  },
+  "structural_validation": {
+    "passed": true,
+    "errors": []
+  },
+  "factual_review": {
+    "status": "not_evaluated",
+    "note": "these checks show the answer is built from real evidence of this investigation, not that its claims are true; claims are reviewed by hand"
+  },
+  "structurally_valid": true,
+  "complete": false
+}
