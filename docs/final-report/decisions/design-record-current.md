@@ -164,6 +164,17 @@ averages.
 - **Disclosure for the report:** these changes were made after reading run 1's traces on evaluation cases (no labels
   were read). Run 1 is reported as the first evaluation run and what it taught, reproducible from commit 87ffc38; it
   is not the controlled Part 4.2 comparison.
+- **Dev check of the fixed system (development database, 3 cases; `runs/dev-check2-*`, not committed):** all three
+  decisions matched the development labels; one answer passed validation.
+  - case-000007 (syn_flood): valid, 836 s, 8 model calls; answered early, was told, called retrieve_knowledge, fixed a
+    citation error on its next try.
+  - case-000005 (benign): correct decision, kept unverified, 1,305 s (run before the 900 s cap and one-retry change).
+  - case-000003 (ftp): attack / ftp_bruteforce, kept unverified, 914 s, 9 model calls (the cap is checked before a
+    call starts, so the last call can end past 900 s). Its explanation named features absent from the cited TreeSHAP
+    result, and a justification cited no passage: the validator caught both.
+- **Evaluation database:** `system_db/flows.sqlite` stores its build time (`meta.created_at`), so its file hash changes
+  on every build (run 1: `66f61d50…`). The export code and inputs are unchanged since run 1, and two fresh builds
+  differ only in that row; the flows without it hash to `9259ee1f…` (sha256 of the SQL dump minus the `meta` rows).
 
 ## 3. Claude's own view, for the report
 
