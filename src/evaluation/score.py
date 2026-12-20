@@ -11,6 +11,8 @@ How undecided cases are counted (the author's choice): an investigation's predic
 the suspected attack class). An insufficient_evidence decision, an incomplete or failed investigation, and a case with
 no run all count as "insufficient_evidence", which matches no true class: wrong in accuracy and macro F1. Coverage,
 abstention and incomplete rates are reported beside them, with the accuracy on decided cases only.
+Decision accuracy (decision_only) reads the decision the agent stated, whatever the investigation's status: from
+evaluation run 3 the first answer is final, and an answer that fails validation keeps its decision, marked unverified.
 Diagnostic runs (investigation.json "diagnostic" set) are left out of the scores and listed apart.
 """
 import argparse
@@ -24,10 +26,11 @@ UNDECIDED = "insufficient_evidence"
 RESOURCE_MEASURES = ("seconds", "prepare_s", "tokens_in", "tokens_out", "model_calls", "tool_calls")
 
 
-def predicted_class(response: dict) -> str:
-    """benign, an attack class, attack_unspecified (an attack with no class), or insufficient_evidence."""
+def predicted_class(response: dict, require_complete: bool = True) -> str:
+    """benign, an attack class, attack_unspecified (an attack with no class), or insufficient_evidence. With
+    require_complete (the strict score) an investigation that is not completed counts as insufficient_evidence."""
     a = response.get("assessment") or {}
-    if response.get("status") != "completed" or a.get("decision") not in ("benign", "attack"):
+    if (require_complete and response.get("status") != "completed") or a.get("decision") not in ("benign", "attack"):
         return UNDECIDED
     if a["decision"] == "benign":
         return "benign"
@@ -52,6 +55,7 @@ def load_run(folder: Path) -> dict:
             "case_id": response.get("case_id") or inv.get("case_id"),
             "status": response.get("status") or inv.get("status"),
             "predicted": predicted_class(response),
+            "stated": predicted_class(response, require_complete=False),
             "diagnostic": inv.get("diagnostic"),
             "tools_complete": bool((validation.get("tool_validation") or {}).get("passed")),
             "structurally_valid": bool(validation.get("structurally_valid")),
@@ -85,11 +89,10 @@ def _pick(cases: list[dict], runs: list[dict]) -> tuple[dict, list[str], list[st
     return chosen, replaced, diagnostic
 
 
-def score(cases: list[dict], runs: list[dict], audit: list[dict] | None = None) -> dict:
-    chosen, replaced, diagnostic = _pick(cases, runs)
-    n = len(cases)
-    true = [c["true_class"] for c in cases]
-    pred = [chosen[c["case_id"]]["predicted"] if c["case_id"] in chosen else UNDECIDED for c in cases]
+def _class_metrics(true: list[str], pred: list[str]) -> dict:
+    """Accuracy (with its Wilson interval), per-class and macro F1, false-positive rate, coverage, decided-case
+    accuracy and the confusion counts, for one way of reading each case's predicted class."""
+    n = len(true)
     correct = sum(t == p for t, p in zip(true, pred))
     f1 = {}
     for c in CLASSES:
@@ -99,27 +102,40 @@ def score(cases: list[dict], runs: list[dict], audit: list[dict] | None = None) 
         f1[c] = 2 * tp / (2 * tp + fp + fn) if tp + fp + fn else 0.0
     benign = [p for t, p in zip(true, pred) if t == "benign"]
     decided = [(t, p) for t, p in zip(true, pred) if p != UNDECIDED]
-    scored = [chosen[c["case_id"]] for c in cases if c["case_id"] in chosen]
-    abstained = sum(r["predicted"] == UNDECIDED and r["status"] == "completed" for r in scored)
     confusion: dict[str, dict[str, int]] = {}
     for t, p in zip(true, pred):
         confusion.setdefault(t, {})
         confusion[t][p] = confusion[t].get(p, 0) + 1
+    return {"correct": correct, "accuracy": correct / n if n else 0.0, "accuracy_ci95": wilson(correct, n),
+            "macro_f1": sum(f1.values()) / len(CLASSES), "per_class_f1": f1,
+            "false_positive_rate": (sum(p not in ("benign", UNDECIDED) for p in benign) / len(benign)) if benign
+            else None,
+            "coverage": len(decided) / n if n else 0.0,
+            "decided_accuracy": (sum(t == p for t, p in decided) / len(decided)) if decided else None,
+            "confusion": confusion}
+
+
+def score(cases: list[dict], runs: list[dict], audit: list[dict] | None = None) -> dict:
+    chosen, replaced, diagnostic = _pick(cases, runs)
+    n = len(cases)
+    true = [c["true_class"] for c in cases]
+    pred = [chosen[c["case_id"]]["predicted"] if c["case_id"] in chosen else UNDECIDED for c in cases]
+    stated = [chosen[c["case_id"]]["stated"] if c["case_id"] in chosen else UNDECIDED for c in cases]
+    strict = _class_metrics(true, pred)
+    scored = [chosen[c["case_id"]] for c in cases if c["case_id"] in chosen]
+    abstained = sum(r["predicted"] == UNDECIDED and r["status"] == "completed" for r in scored)
     total_refs, resolved = sum(r["refs"][0] for r in scored), sum(r["refs"][1] for r in scored)
     checked = sum(a["claims_checked"] for a in audit or [])
     return {
-        "n": n, "correct": correct, "accuracy": correct / n if n else 0.0, "accuracy_ci95": wilson(correct, n),
-        "macro_f1": sum(f1.values()) / len(CLASSES), "per_class_f1": f1,
-        "false_positive_rate": (sum(p not in ("benign", UNDECIDED) for p in benign) / len(benign)) if benign else None,
-        "coverage": len(decided) / n if n else 0.0,
+        "n": n, **{k: v for k, v in strict.items() if k != "confusion"},
         "abstention_rate": abstained / n if n else 0.0,
         "incomplete_rate": sum(r["status"] != "completed" for r in scored) / n if n else 0.0,
-        "decided_accuracy": (sum(t == p for t, p in decided) / len(decided)) if decided else None,
+        "decision_only": _class_metrics(true, stated),
         "tool_completion_rate": sum(r["tools_complete"] for r in scored) / n if n else 0.0,
         "structurally_valid_rate": sum(r["structurally_valid"] for r in scored) / n if n else 0.0,
         "evidence_resolution": resolved / total_refs if total_refs else None,
         "unsupported_claim_rate": (sum(a["unsupported"] for a in audit) / checked) if audit and checked else None,
-        "confusion": confusion,
+        "confusion": strict["confusion"],
         "missing_runs": [c["case_id"] for c in cases if c["case_id"] not in chosen],
         "replaced_runs": replaced, "diagnostic_runs": diagnostic,
         "runs": {c["case_id"]: chosen[c["case_id"]]["investigation_id"] for c in cases if c["case_id"] in chosen},
@@ -184,8 +200,10 @@ def main() -> None:
     out.write_text(json.dumps(result, indent=1))
     s = result["scores"]
     low, high = s["accuracy_ci95"]
+    d = s["decision_only"]
     print(f"{a.name}: {s['correct']}/{s['n']} correct, accuracy {s['accuracy']:.1%} (95% CI {low:.1%}-{high:.1%}), "
-          f"macro F1 {s['macro_f1']:.3f}, coverage {s['coverage']:.1%}, tools complete "
+          f"macro F1 {s['macro_f1']:.3f}, coverage {s['coverage']:.1%}; decision accuracy {d['correct']}/{s['n']} "
+          f"({d['accuracy']:.1%}), decision macro F1 {d['macro_f1']:.3f}; tools complete "
           f"{s['tool_completion_rate']:.1%}; missing runs: {len(s['missing_runs'])} -> {out} (evaluator only)")
 
 

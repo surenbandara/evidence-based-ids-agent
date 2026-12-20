@@ -293,7 +293,9 @@ The answer keeps observations, predictions, attributions and the scientific just
 - **Blinding:** the selection script writes labels only to `artifacts/evaluator/`; the questions file is label-free
   and shuffled. The running system never sees labels; scoring reads them only after the runs.
 - **Scoring:** `insufficient_evidence` and incomplete investigations count as wrong in accuracy and macro F1;
-  abstention and coverage are reported beside them.
+  abstention and coverage are reported beside them. After answers became final (4.4), most answers fail validation
+  and so count as wrong, even when the decision is right; I therefore also report decision accuracy, the same
+  measures on the decision the agent stated, whatever its status, labelled as such.
 - **Diagnostic:** one port-scan case is rerun with `--diagnostic no-knowledge`, so `retrieve_knowledge` returns no
   passages. It is labelled in the report and in `investigation.json`.
 - **Runs:** one case at a time, no batch runner.

@@ -160,7 +160,10 @@ investigation incomplete" (Part 2); I declare it.
 
 **Metrics.**
 - Accuracy with a 95% Wilson interval, macro F1 and the false-positive rate. `insufficient_evidence` and incomplete
-  investigations count as wrong.
+  investigations count as wrong (strict).
+- Decision accuracy: the same measures on the decision the agent stated, whatever its status. Answers are final, so
+  an answer that fails validation keeps its decision, marked unverified; this shows how often that decision was
+  right.
 - Coverage, abstention and accuracy on decided cases.
 - Tool completion and evidence resolution.
 

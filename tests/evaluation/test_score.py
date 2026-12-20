@@ -139,3 +139,28 @@ def test_compare_gives_one_row_per_measure_with_the_change(tmp_path):
     better = {"seconds": {"mean": 150.0}, "tokens_in": {"mean": 1000.0}}
     rows = compare(base, better, ("seconds", "tokens_in"))
     assert rows == [("seconds", 200.0, 150.0, -0.25), ("tokens_in", 1000.0, 1000.0, 0.0)]
+
+
+def test_the_stated_decision_ignores_whether_the_investigation_was_complete():
+    """Answers are final from evaluation run 3, and most fail validation; the strict score counts them as undecided.
+    The decision accuracy reads the decision the agent stated, whatever its status."""
+    incomplete = {"status": "incomplete", "assessment": {"decision": "attack", "suspected_class": "port_scan"}}
+    assert predicted_class(incomplete) == "insufficient_evidence"
+    assert predicted_class(incomplete, require_complete=False) == "port_scan"
+    assert predicted_class({"status": "failed", "assessment": None}, require_complete=False) == "insufficient_evidence"
+
+
+def test_decision_accuracy_is_reported_beside_the_strict_accuracy(tmp_path):
+    cases = [{"case_id": "case-000001", "true_class": "benign"}, {"case_id": "case-000002", "true_class": "syn_flood"},
+             {"case_id": "case-000003", "true_class": "port_scan"}]
+    runs = [load_run(write_run(tmp_path, "INV-A-001", "case-000001", decision="benign", suspected=None)),
+            load_run(write_run(tmp_path, "INV-A-002", "case-000002", status="incomplete", valid=False)),
+            load_run(write_run(tmp_path, "INV-A-003", "case-000003", decision="insufficient_evidence", suspected=None,
+                               status="incomplete"))]
+    s = score(cases, runs)
+    assert s["correct"] == 1 and s["accuracy"] == pytest.approx(1 / 3)  # strict: only the completed case
+    d = s["decision_only"]
+    assert d["correct"] == 2 and d["accuracy"] == pytest.approx(2 / 3) and d["accuracy_ci95"] == wilson(2, 3)
+    assert d["coverage"] == pytest.approx(2 / 3)
+    assert d["per_class_f1"]["syn_flood"] == 1.0 and d["false_positive_rate"] == 0.0
+    assert d["confusion"]["port_scan"] == {"insufficient_evidence": 1}
